@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Civil-LLM · 分板块工程智能助手（概念原型）</title>
+<style>
+:root{
+  color-scheme: light;
+  --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --baseline:#c3c2b7; --ring:rgba(11,11,11,0.10);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+  --good:#0ca30c; --warn:#fab219; --serious:#ec835a; --critical:#d03b3b;
+  --good-text:#006300;
+  --accent:#2a78d6; --accent-soft:rgba(42,120,214,0.10);
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --page:#0d0d0d; --surface:#1a1a19; --ink:#ffffff; --ink-2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --baseline:#383835; --ring:rgba(255,255,255,0.10);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+    --good-text:#0ca30c;
+    --accent:#3987e5; --accent-soft:rgba(57,135,229,0.14);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --page:#0d0d0d; --surface:#1a1a19; --ink:#ffffff; --ink-2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --baseline:#383835; --ring:rgba(255,255,255,0.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+  --good-text:#0ca30c;
+  --accent:#3987e5; --accent-soft:rgba(57,135,229,0.14);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--page);color:var(--ink);height:100vh;display:flex;overflow:hidden}
+/* ---------- sidebar ---------- */
+aside{width:224px;min-width:224px;background:var(--surface);border-right:1px solid var(--grid);display:flex;flex-direction:column;padding:16px 10px}
+.logo{font-weight:700;font-size:15px;padding:6px 10px 2px}
+.logo small{display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px}
+nav{margin-top:10px;display:flex;flex-direction:column;gap:1px;overflow-y:auto;flex:1;padding-right:2px}
+nav::-webkit-scrollbar{width:5px}
+nav::-webkit-scrollbar-thumb{background:var(--grid);border-radius:3px}
+.nav-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:12.8px;color:var(--ink-2);border:none;background:none;text-align:left;width:100%;flex:none}
+.nav-item:hover{background:var(--accent-soft)}
+.nav-item.active{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.dot{width:9px;height:9px;border-radius:3px;flex:none}
+.nav-sec{font-size:10.5px;color:var(--muted);letter-spacing:.08em;padding:14px 10px 4px;text-transform:uppercase}
+.ptype-lbl{font-size:10.5px;color:var(--muted);letter-spacing:.08em;padding:14px 10px 4px}
+#ptypeSel{width:100%;padding:8px 10px;border:1px solid var(--grid);border-radius:8px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer}
+.side-note{font-size:10.5px;color:var(--muted);padding:8px 10px 0;line-height:1.5;border-top:1px solid var(--grid)}
+.theme-btn{margin:0 10px 10px;padding:6px 10px;font-size:12px;border:1px solid var(--grid);border-radius:8px;background:none;color:var(--ink-2);cursor:pointer}
+/* ---------- main ---------- */
+main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.demo-banner{background:var(--accent-soft);color:var(--ink-2);font-size:12px;padding:6px 20px;border-bottom:1px solid var(--grid)}
+.demo-banner b{color:var(--ink)}
+header.mod{padding:16px 24px 0;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+header.mod h1{font-size:19px}
+header.mod .kb{font-size:12px;color:var(--muted)}
+.content{flex:1;overflow-y:auto;padding:14px 24px 24px;display:flex;flex-direction:column;gap:14px}
+/* stat tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:12px 14px}
+.tile .lbl{font-size:11.5px;color:var(--muted)}
+.tile .val{font-size:24px;font-weight:700;margin-top:2px}
+.tile .sub{font-size:11px;color:var(--ink-2);margin-top:2px}
+.tile .sub.up{color:var(--good-text)}
+/* panels */
+.row2{display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:14px 16px}
+.panel h3{font-size:13px;margin-bottom:10px;color:var(--ink)}
+.kb-list{display:flex;flex-direction:column;gap:7px;font-size:12px}
+.kb-item{display:flex;justify-content:space-between;gap:8px;color:var(--ink-2)}
+.kb-item .tag{color:var(--muted);font-size:11px;flex:none}
+.faq{display:flex;flex-direction:column;gap:6px}
+.faq button{text-align:left;font-size:12.5px;padding:8px 10px;border-radius:8px;border:1px solid var(--grid);background:none;color:var(--ink-2);cursor:pointer}
+.faq button:hover{background:var(--accent-soft);color:var(--ink)}
+/* chat */
+.chat{display:flex;flex-direction:column;gap:12px;min-height:200px}
+.msg{max-width:88%;line-height:1.65;font-size:13.5px}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff;padding:9px 14px;border-radius:14px 14px 3px 14px}
+.msg.bot{align-self:flex-start;background:var(--surface);border:1px solid var(--ring);padding:12px 16px;border-radius:14px 14px 14px 3px;width:88%}
+.msg.bot p{margin-bottom:8px;color:var(--ink)}
+.msg.bot p:last-child{margin-bottom:0}
+.bot-head{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);margin-bottom:8px}
+.bot-head .dot{width:8px;height:8px}
+.route-badges{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.route-badges span{font-size:11px;padding:2.5px 9px;border-radius:99px;border:1px solid var(--grid);color:var(--ink-2)}
+.typing{color:var(--muted);font-size:12.5px;padding:4px 0}
+/* citations */
+.cites{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.cite{border:1px solid var(--grid);border-left:3px solid var(--accent);border-radius:6px;padding:7px 10px;font-size:12px;cursor:pointer}
+.cite .c-head{display:flex;gap:8px;align-items:center;color:var(--ink)}
+.cite .c-head .code{font-weight:600}
+.cite .c-head .mand{color:var(--critical);font-size:10.5px;border:1px solid var(--critical);border-radius:4px;padding:0 4px}
+.cite .c-body{display:none;color:var(--ink-2);margin-top:5px;line-height:1.6}
+.cite.open .c-body{display:block}
+.cite .hint{margin-left:auto;color:var(--muted);font-size:10.5px}
+/* viz */
+.viz{margin-top:12px;border-top:1px dashed var(--grid);padding-top:10px}
+.viz .viz-title{font-size:12px;color:var(--ink-2);margin-bottom:8px;font-weight:600}
+.viz .viz-note{font-size:11px;color:var(--muted);margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{color:var(--muted);font-weight:600;text-align:left;padding:5px 8px;border-bottom:1px solid var(--baseline)}
+td{padding:6px 8px;border-bottom:1px solid var(--grid);color:var(--ink-2);font-variant-numeric:tabular-nums}
+td:first-child{color:var(--ink)}
+tr.exceed td{color:var(--critical);font-weight:600}
+tr.ok-row .status{color:var(--good-text)}
+.status{font-size:12px;font-weight:600}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--ink-2);margin:4px 0 6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+svg text{font-family:inherit}
+.disclaimer{margin-top:10px;font-size:11px;color:var(--muted)}
+/* input */
+.input-zone{padding:12px 24px 18px;border-top:1px solid var(--grid);background:var(--page)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{font-size:12px;padding:5px 12px;border-radius:99px;border:1px solid var(--grid);background:var(--surface);color:var(--ink-2);cursor:pointer}
+.chips button:hover{border-color:var(--accent);color:var(--accent)}
+.input-bar{display:flex;gap:10px}
+.input-bar input{flex:1;padding:11px 16px;border-radius:12px;border:1px solid var(--grid);background:var(--surface);color:var(--ink);font-size:13.5px;outline:none}
+.input-bar input:focus{border-color:var(--accent)}
+.input-bar button{padding:0 20px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-size:13.5px;cursor:pointer}
+.tt{position:fixed;pointer-events:none;background:var(--ink);color:var(--page);font-size:11.5px;padding:4px 8px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:99;white-space:nowrap}
+/* settings modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:200}
+.modal-bg.show{display:flex}
+.modal{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:20px 22px;width:440px;max-width:92vw;max-height:90vh;overflow-y:auto}
+.modal h2{font-size:15px;margin-bottom:4px}
+.modal .sub{font-size:12px;color:var(--muted);margin-bottom:6px;line-height:1.55}
+.modal label{display:block;font-size:12px;color:var(--ink-2);margin:10px 0 4px}
+.modal input,.modal select{width:100%;padding:8px 10px;border:1px solid var(--grid);border-radius:8px;background:var(--page);color:var(--ink);font-size:13px}
+.modal .btns{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+.modal .btns button{padding:7px 16px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid var(--grid);background:none;color:var(--ink-2)}
+.modal .btns .primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.mode-pill{font-size:11px;padding:1px 10px;border-radius:99px;border:1px solid var(--grid);color:var(--muted);margin-left:8px;white-space:nowrap}
+.mode-pill.live{color:var(--good-text);border-color:var(--good-text)}
+.mini{font-size:11px;color:var(--muted);border:none;background:none;cursor:pointer;font-weight:400}
+.mini:hover{color:var(--accent)}
+.msg.bot pre{background:var(--page);border:1px solid var(--grid);border-radius:8px;padding:8px 10px;font-size:12px;overflow-x:auto;margin:6px 0;white-space:pre-wrap}
+.msg.bot code{font-family:ui-monospace,SFMono-Regular,monospace;font-size:12px}
+.msg.bot ul{margin:2px 0 8px 20px}
+.msg.bot li{margin-bottom:3px;color:var(--ink)}
+.err{color:var(--critical);font-size:12.5px;line-height:1.6}
+/* ---- v0.5 visual polish ---- */
+:root{--shadow:0 1px 2px rgba(11,11,11,.04),0 4px 16px rgba(11,11,11,.05)}
+:root[data-theme="dark"],:root:where(:not([data-theme="light"])){}
+.panel,.tile{box-shadow:var(--shadow);transition:box-shadow .18s,transform .18s}
+.tile:hover{transform:translateY(-1px);box-shadow:0 2px 4px rgba(11,11,11,.06),0 8px 24px rgba(11,11,11,.08)}
+.logo{display:flex;flex-direction:column}
+.logo .mark{display:flex;align-items:center;gap:8px}
+.logo .sq{width:14px;height:14px;border-radius:4px;background:linear-gradient(135deg,var(--s1),var(--s3));flex:none}
+.msg{animation:fadeUp .25s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.content::-webkit-scrollbar{width:8px}
+.content::-webkit-scrollbar-thumb{background:var(--grid);border-radius:4px}
+tbody tr:hover td{background:var(--accent-soft)}
+.viz .viz-title{display:flex;align-items:center;gap:7px}
+.viz .viz-title::before{content:'';width:3px;height:13px;border-radius:2px;background:var(--accent)}
+.chips button,.faq button,.nav-item,.theme-btn,.input-bar button{transition:all .15s}
+.input-bar button:hover{filter:brightness(1.08)}
+.msg-actions{margin-top:8px;display:flex;gap:10px}
+.kb-user{border-top:1px dashed var(--grid);margin-top:10px;padding-top:9px}
+.kb-user .kb-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-2);margin-bottom:5px}
+.kb-user .kb-head b{color:var(--ink)}
+.kb-hit{align-self:flex-start;font-size:11.5px;color:var(--good-text);background:var(--accent-soft);border-radius:99px;padding:3px 11px}
+.modal textarea{width:100%;min-height:80px;padding:8px 10px;border:1px solid var(--grid);border-radius:8px;background:var(--page);color:var(--ink);font-size:13px;font-family:inherit;resize:vertical}
+.kb-entry{border:1px solid var(--grid);border-radius:8px;padding:8px 10px;font-size:12px;margin-top:8px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.kb-entry .ke-t{color:var(--ink);font-weight:600}
+.kb-entry .ke-b{color:var(--muted);margin-top:2px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kb-entry button{border:none;background:none;color:var(--critical);cursor:pointer;font-size:14px;flex:none}
+.row-split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(2,1fr)}.row2{grid-template-columns:1fr}}
+/* mobile sidebar */
+#menuBtn{display:none;position:fixed;top:8px;left:8px;z-index:300;width:38px;height:38px;border-radius:10px;border:1px solid var(--grid);background:var(--surface);color:var(--ink);font-size:17px;cursor:pointer;box-shadow:var(--shadow)}
+@media (max-width:840px){
+  #menuBtn{display:block}
+  aside{position:fixed;left:0;top:0;bottom:0;z-index:250;transform:translateX(-105%);transition:transform .22s}
+  aside.open{transform:none;box-shadow:0 0 48px rgba(0,0,0,.3)}
+  .demo-banner{padding-left:54px}
+  header.mod{padding-left:56px}
+  .input-zone{padding:10px 12px 14px}
+  .content{padding:12px 12px 18px}
+  .msg.bot{width:100%;max-width:100%}
+}
+</style>
+</head>
+<body>
+<button id="menuBtn" onclick="document.querySelector('aside').classList.toggle('open')">☰</button>
+<aside>
+  <div class="logo"><span class="mark"><span class="sq"></span>Civil-LLM</span><small id="logoSub">土木/交通基础设施 · 分板块智能助手</small></div>
+  <div class="ptype-lbl" id="ptypeLbl">项目类型</div>
+  <select id="ptypeSel" onchange="switchType(this.value)"></select>
+  <nav id="nav"></nav>
+  <button class="theme-btn" id="langBtn" style="margin-top:8px">🌐 English</button>
+  <button class="theme-btn" id="apiBtn" style="margin-top:6px">⚙️ 接入模型 API</button>
+  <button class="theme-btn" id="themeBtn" style="margin-top:6px">切换深/浅色</button>
+  <div class="side-note" id="sideNote">v0.5 · 演示数据仅用于展示信息架构；接入 API 后为真实回答。</div>
+</aside>
+<main>
+  <div class="demo-banner" id="banner">🔬 <b>演示模式</b> — 回答为预置示例。点击左下角「⚙️ 接入模型 API」填入任意 OpenAI 兼容接口（DeepSeek / 通义 / Kimi / GLM…），全部板块即可真实问答。<span class="mode-pill" id="modePill">未接入</span></div>
+  <header class="mod"><h1 id="modTitle"></h1><span class="kb" id="modKb"></span></header>
+  <div class="content" id="content"></div>
+  <div class="input-zone">
+    <div class="chips" id="chips"></div>
+    <div class="input-bar">
+      <input id="q" placeholder="向本板块 Agent 提问…（演示版请点击上方推荐问题）" onkeydown="if(event.key==='Enter'&&!event.isComposing)send()">
+      <button id="sendBtn" onclick="send()">发送</button>
+    </div>
+  </div>
+</main>
+<div class="tt" id="tt"></div>
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2>⚙️ 接入大模型 API</h2>
+    <div class="sub">填入任意 <b>OpenAI 兼容</b>接口，22 个板块 Agent 即可真实回答（自动附带板块专属提示词、引用溯源与图表协议）。密钥只保存在你本机浏览器中，请求直连所填服务商，不经过任何第三方。</div>
+    <label>服务商预设 Provider preset</label>
+    <select id="cfgPreset">
+      <option value="deepseek">DeepSeek</option>
+      <option value="qwen">通义千问（阿里云百炼）</option>
+      <option value="kimi">Kimi（月之暗面）</option>
+      <option value="glm">智谱 GLM</option>
+      <option value="openai">OpenAI</option>
+      <option value="custom">自定义 / 私有化部署</option>
+    </select>
+    <label>Base URL</label>
+    <input id="cfgBase" placeholder="https://api.deepseek.com/v1">
+    <label>API Key</label>
+    <input id="cfgKey" type="password" placeholder="sk-…">
+    <label>模型名称 Model</label>
+    <input id="cfgModel" placeholder="deepseek-chat">
+    <div class="row-split">
+      <div><label>温度 Temperature（0–1）</label><input id="cfgTemp" type="number" min="0" max="1" step="0.1" placeholder="0.3"></div>
+      <div><label>&nbsp;</label><div class="sub" style="margin-top:8px">低=严谨稳定，高=发散。规范问答建议 0.2–0.4。</div></div>
+    </div>
+    <label>自定义补充提示词 Extra system prompt（可选）</label>
+    <textarea id="cfgExtra" placeholder="例如：我们公司位于上海，优先引用上海市地方标准；涉及造价按 2026 年信息价口径。"></textarea>
+    <div class="sub" style="margin-top:10px">提示：若请求被浏览器跨域（CORS）拦截，换用支持跨域的服务商，或在私有化部署网关上放开 CORS。</div>
+    <div class="btns">
+      <button onclick="clearCfg()">清除配置</button>
+      <button onclick="$('modalBg').classList.remove('show')">取消</button>
+      <button class="primary" onclick="saveCfg()">保存并启用</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="kbModalBg">
+  <div class="modal">
+    <h2 id="kbmTitle">📚 板块知识库管理</h2>
+    <div class="sub" id="kbmSub">为当前板块添加规范条文/内部标准摘录。接入 API 后提问时会自动检索相关条目并注入上下文，模型将优先依据这些内容回答并给出准确引用——这是一个轻量级的本地 RAG，全部数据仅存于你本机浏览器。</div>
+    <div class="row-split">
+      <div><label>规范/来源编号 Code</label><input id="kbCode" placeholder="GB 55001-2021"></div>
+      <div><label>条文号 Clause</label><input id="kbClause" placeholder="§4.2.2 / 表4.2.2"></div>
+    </div>
+    <label>标题 Title</label>
+    <input id="kbTitle" placeholder="民用建筑楼面活荷载">
+    <label>条文原文 / 内容摘录 Text</label>
+    <textarea id="kbText" placeholder="粘贴条文原文或内部标准内容…"></textarea>
+    <div class="btns">
+      <button onclick="$('kbModalBg').classList.remove('show')" id="kbmClose">关闭</button>
+      <button class="primary" onclick="kbAdd()" id="kbmAdd">添加条目</button>
+    </div>
+    <div id="kbList" style="margin-top:6px"></div>
+  </div>
+</div>
+
+<script>
+/* ============ 数据 ============ */
+const M = {
+overview:{
+  name:'综合入口 · 智能路由', color:'var(--ink-2)',
+  kb:'跨板块提问，由路由 Agent 分发至对应板块知识库',
+  tiles:[
+    {lbl:'专业板块',val:'22',sub:'商务 · 房建 · 交通 · 支撑 四大类'},
+    {lbl:'知识库文档总数',val:'4,318',sub:'规范 · 图集 · 定额 · 内部标准'},
+    {lbl:'本周问答总量',val:'861',sub:'较上周 +18%',up:1},
+    {lbl:'引用命中率',val:'96.4%',sub:'评测集 2,200 题'}
+  ],
+  kbList:[['路由规则库','跨板块术语映射 · 支持多板块协同','实时'],
+          ['板块知识库 ×24','各板块独立索引，按项目类型挂载','—']],
+  faqs:['幕墙预埋件对主体结构边梁有什么影响需要注意？','地库顶板覆土荷载变更会影响哪些专业？'],
+  chips:['幕墙预埋件对主体结构边梁有什么影响需要注意？'],
+  answers:{
+    '幕墙预埋件对主体结构边梁有什么影响需要注意？':{
+      route:['🔀 路由：Facade 幕墙','🔀 路由：Structure 结构'],
+      text:[
+        '该问题涉及 <b>Facade</b> 与 <b>Structure</b> 两个板块，已分别检索两个板块知识库并综合回答：',
+        '<b>幕墙侧（Facade）：</b>预埋件应在主体结构施工时预先埋设，位置偏差应控制在规范允许范围内；采用后置埋件时须做现场拉拔试验，并由结构专业复核锚固承载力。',
+        '<b>结构侧（Structure）：</b>边梁需复核幕墙传来的竖向偏心荷载与风荷载引起的扭矩；埋件锚板下混凝土局部受压及群锚受拉均需验算，边梁侧面埋件尚应注意边距不足导致的锚固折减。',
+        '<b>协同要点：</b>幕墙深化图中的埋件反力表应正式提资给结构专业确认，变更埋件位置须双专业会签。'
+      ],
+      cites:[
+        {code:'JGJ 102-2003',clause:'§5.5',title:'玻璃幕墙工程技术规范 — 预埋件设计',body:'幕墙与主体结构连接的预埋件，应在主体结构施工时按设计要求埋设……（演示节选）'},
+        {code:'GB 50010-2010(2015版)',clause:'§9.7',title:'混凝土结构设计规范 — 预埋件及连接件',body:'受力预埋件的锚板宜采用Q235、Q345级钢……锚筋应采用HRB400或HPB300钢筋……（演示节选）'}
+      ],
+      viz:null
+    }
+  }
+},
+qs:{
+  name:'QS · 工程量与造价', color:'var(--s1)',
+  kb:'知识库：计价规范 · 定额库 · 清单 · 历史结算 | 共 412 份 | 更新于 2026-08-18',
+  tiles:[
+    {lbl:'知识库文档',val:'412',sub:'含 13 版定额库'},
+    {lbl:'本周问答',val:'126',sub:'较上周 +22%',up:1},
+    {lbl:'引用命中率',val:'97.1%',sub:'评测集 100 题'},
+    {lbl:'累计节省工时',val:'~86h',sub:'本月估算'}
+  ],
+  kbList:[['GB 50500-2013','建设工程工程量清单计价规范','2026-06'],
+          ['房建消耗量定额','TY01-31-2021','2026-06'],
+          ['公司指标库','历史项目单方造价指标 · 内部','2026-08'],
+          ['结算案例库','变更/索赔案例汇编 · 内部','2026-07']],
+  faqs:['三种幕墙方案的单方造价对比','本项目土建造价构成分析','措施项目费包含哪些内容'],
+  chips:['对比三种幕墙方案的单方造价','本项目土建造价构成分析'],
+  answers:{
+    '对比三种幕墙方案的单方造价':{
+      text:[
+        '基于公司指标库中近三年 12 个同类公建项目的结算数据，三种典型幕墙系统的单方造价（按幕墙展开面积，含税）对比如下：',
+        '<b>结论：</b>单元式幕墙单方造价最高（约 ¥2,180/㎡），但现场工期短、质量稳定；构件式最经济（约 ¥1,450/㎡）；全玻幕墙介于两者之间且适用高度受限。若本项目标准层重复度高、工期紧，单元式的综合成本差距会缩小。'
+      ],
+      cites:[
+        {code:'公司指标库',clause:'2023–2026 公建类',title:'幕墙工程单方造价指标（内部）',body:'样本：12 个项目 / 幕墙面积 3.2–8.5 万㎡ / 华东地区。指标已按 2026Q2 信息价调整。（演示数据）'},
+        {code:'GB 50500-2013',clause:'附录',title:'工程量清单计价规范 — 幕墙工程清单项目',body:'幕墙工程按设计图示尺寸以外围展开面积计算……（演示节选）'}
+      ],
+      viz:{type:'bar',title:'三种幕墙系统单方造价对比（¥/㎡，含税，演示数据）',
+        data:[['构件式玻璃幕墙',1450],['全玻幕墙',1780],['单元式幕墙',2180]],
+        note:'来源：公司指标库 12 个同类项目结算数据 · 已调整至 2026Q2 价格水平'}
+    },
+    '本项目土建造价构成分析':{
+      text:[
+        '按本项目最新一版概算（演示数据），土建工程造价约 <b>¥18,650 万</b>，构成如下。混凝土及钢筋工程合计占比超过一半，是成本控制重点；与公司同类项目指标库对比，模板工程占比偏高约 1.8 个百分点，建议核查高支模区域范围。'
+      ],
+      cites:[
+        {code:'本项目概算书',clause:'v3.2',title:'土建工程概算汇总表（内部）',body:'编制口径：清单计价 / 2026Q2 信息价 / 不含大型机械进出场费。（演示数据）'}
+      ],
+      viz:{type:'hbar',title:'土建造价构成（占比 %，演示数据）',
+        data:[['混凝土工程',31.2],['钢筋工程',24.6],['模板工程',13.8],['砌筑及二次结构',10.4],['土方及基坑支护',9.7],['其他',10.3]],
+        note:'合计 ¥18,650 万 · 模板工程较公司指标库均值高 1.8pct（标注为关注项）'}
+    }
+  }
+},
+facade:{
+  name:'Facade · 幕墙', color:'var(--s2)',
+  kb:'知识库：幕墙规范 · 图集 · 厂家手册 | 共 286 份 | 更新于 2026-08-15',
+  tiles:[
+    {lbl:'知识库文档',val:'286',sub:'含 42 份厂家手册'},
+    {lbl:'本周问答',val:'74',sub:'较上周 +9%',up:1},
+    {lbl:'引用命中率',val:'95.8%',sub:'评测集 100 题'},
+    {lbl:'高频主题',val:'热工',sub:'其次：抗风压 / 防火'}
+  ],
+  kbList:[['JGJ 102-2003','玻璃幕墙工程技术规范','2026-05'],
+          ['GB/T 21086-2007','建筑幕墙','2026-05'],
+          ['JGJ 113-2015','建筑玻璃应用技术规程','2026-05'],
+          ['厂家技术手册','型材/五金/密封胶 42 份','2026-08']],
+  faqs:['玻璃幕墙抗风压性能分级及本项目取值','中空玻璃传热系数常用配置'],
+  chips:['玻璃幕墙抗风压性能分级及本项目取值'],
+  answers:{
+    '玻璃幕墙抗风压性能分级及本项目取值':{
+      text:[
+        '按 GB/T 21086-2007，建筑幕墙抗风压性能以定级检测压力差 P₃ 分为 9 级。本项目（演示工况：上海 · 高度 120m · 地面粗糙度 B 类）幕墙风荷载标准值经计算约为 <b>3.6 kPa</b>，对应应选用 <b>不低于 7 级</b>（3.5 ≤ P₃ < 4.0 kPa）的抗风压性能，建议按 8 级送检留有余量。',
+        '下表为分级表，本项目适用等级已高亮：'
+      ],
+      cites:[
+        {code:'GB/T 21086-2007',clause:'§5.1.3',title:'建筑幕墙 — 抗风压性能分级',body:'抗风压性能分级指标 P₃……9 级为 P₃ ≥ 5.0 kPa。（演示节选）'},
+        {code:'GB 55001-2021',clause:'§4.6',title:'工程结构通用规范 — 风荷载',mand:1,body:'主要受力结构风荷载……围护结构应采用局部体型系数。（演示节选，强制性条文）'}
+      ],
+      viz:{type:'table',title:'幕墙抗风压性能分级（GB/T 21086-2007）与本项目取值',
+        head:['分级','指标 P₃ (kPa)','本项目适用性'],
+        rows:[
+          ['5 级','2.5 ≤ P₃ < 3.0',['低于计算风压，不可采用','critical']],
+          ['6 级','3.0 ≤ P₃ < 3.5',['低于计算风压，不可采用','critical']],
+          ['7 级','3.5 ≤ P₃ < 4.0',['✓ 满足（计算值 3.6 kPa）','good']],
+          ['8 级','4.0 ≤ P₃ < 4.5',['✓ 推荐（留有送检余量）','good']],
+          ['9 级','P₃ ≥ 5.0',['满足但不经济','muted']]
+        ],
+        note:'演示工况：上海 · H=120m · B 类粗糙度 · 围护结构风荷载标准值 ≈ 3.6 kPa'}
+    }
+  }
+},
+archi:{
+  name:'Archi · 建筑', color:'var(--s2)',
+  kb:'知识库：通用规范 · 防火规范 · 地方细则 | 共 324 份 | 更新于 2026-08-10',
+  tiles:[
+    {lbl:'知识库文档',val:'324',sub:'含 28 份地方细则'},
+    {lbl:'本周问答',val:'88',sub:'较上周 +15%',up:1},
+    {lbl:'引用命中率',val:'96.0%',sub:'评测集 100 题'},
+    {lbl:'高频主题',val:'防火',sub:'其次：疏散 / 无障碍'}
+  ],
+  kbList:[['GB 55037-2022','建筑防火通用规范','2026-04'],
+          ['GB 50016-2014(2018版)','建筑设计防火规范（非强条部分仍可参考）','2026-04'],
+          ['GB 55019-2021','无障碍通用规范','2026-04'],
+          ['审图意见汇编','公司近三年审图问题库 · 内部','2026-07']],
+  faqs:['高层住宅疏散楼梯最小净宽要求','本项目防火分区面积是否超限'],
+  chips:['高层住宅疏散楼梯最小净宽要求'],
+  answers:{
+    '高层住宅疏散楼梯最小净宽要求':{
+      text:[
+        '住宅建筑疏散楼梯净宽要求：<b>建筑高度 >33m 的住宅（一类高层）疏散楼梯净宽不应小于 1.10m</b>；建筑高度 ≤33m 时不应小于 1.00m。同时户门和安全出口净宽不应小于 0.90m，疏散走道净宽不应小于 1.10m。',
+        '注意：18 层及以上住宅剪刀楼梯间的两部楼梯均须分别满足净宽要求；净宽按扶手中心线至墙面完成面计算，抹灰及栏杆凸出应扣除。公司审图问题库显示，「栏杆凸出未扣除导致净宽不足」是近三年出现频率最高的疏散类审图意见之一。'
+      ],
+      cites:[
+        {code:'GB 55037-2022',clause:'§7.1.6',title:'建筑防火通用规范 — 疏散楼梯净宽',mand:1,body:'住宅建筑的疏散楼梯净宽度不应小于1.10m；建筑高度不大于33m的住宅可为1.00m……（演示节选，强制性条文）'},
+        {code:'审图意见汇编',clause:'疏散类 #12',title:'公司审图问题库（内部）',body:'某项目 34 层住宅，楼梯净宽图面 1.10m，扣除栏杆凸出后实测 1.06m，被审图机构要求整改。（演示案例）'}
+      ],
+      viz:{type:'table',title:'本项目各楼栋核查（演示数据）',
+        head:['楼栋','建筑高度','图面净宽','规范限值','核查结果'],
+        rows:[
+          ['1# 住宅','98.6m','1.15m','≥1.10m',['✓ 满足','good']],
+          ['2# 住宅','98.6m','1.12m','≥1.10m',['✓ 满足','good']],
+          ['3# 住宅','54.3m','1.05m','≥1.10m',['✗ 不满足（高度>33m 应按 1.10m）','critical']],
+          ['5# 洋房','21.8m','1.02m','≥1.00m',['✓ 满足','good']]
+        ],
+        note:'3# 楼超限项已标红 — 演示「用户工况 vs 规范限值」自动核查的呈现方式'}
+    }
+  }
+},
+structure:{
+  name:'Structure · 结构', color:'var(--s2)',
+  kb:'知识库：通用规范 · 混规/钢标/抗规 · 图集 | 共 264 份 | 更新于 2026-08-12',
+  tiles:[
+    {lbl:'知识库文档',val:'264',sub:'含 22G101 全套图集'},
+    {lbl:'本周问答',val:'54',sub:'较上周 +6%',up:1},
+    {lbl:'引用命中率',val:'96.7%',sub:'评测集 100 题'},
+    {lbl:'高频主题',val:'荷载',sub:'其次：构造 / 抗震'}
+  ],
+  kbList:[['GB 55001-2021','工程结构通用规范','2026-03'],
+          ['GB 55002-2021','建筑与市政工程抗震通用规范','2026-03'],
+          ['GB 50010-2010(2015版)','混凝土结构设计规范','2026-03'],
+          ['22G101-1/2/3','混凝土结构施工图平法图集','2026-03']],
+  faqs:['办公楼楼面活荷载取值及基本组合','梁纵筋最小配筋率要求'],
+  chips:['办公楼楼面活荷载取值及基本组合'],
+  answers:{
+    '办公楼楼面活荷载取值及基本组合':{
+      text:[
+        '按 GB 55001-2021，办公楼楼面活荷载标准值不应小于 <b>2.5 kN/㎡</b>（走廊/门厅 3.5，档案室/资料室 5.0）。注意 2021 版通用规范较旧版《荷载规范》普遍上调，办公由 2.0 提高至 2.5，<b>老项目改造复核时不能沿用旧值</b>。',
+        '取恒荷载标准值 D = 4.5 kN/㎡、活荷载 L = 2.5 kN/㎡（演示工况），基本组合设计值对比如下（γ_G=1.3，γ_Q=1.5）。由可变荷载控制的组合起控制作用，设计值约 <b>9.60 kN/㎡</b>：'
+      ],
+      cites:[
+        {code:'GB 55001-2021',clause:'表4.2.2',title:'工程结构通用规范 — 民用建筑楼面活荷载',mand:1,body:'办公楼：2.5 kN/㎡；走廊、门厅：3.5 kN/㎡……（演示节选，强制性条文）'},
+        {code:'GB 55001-2021',clause:'§3.1.13',title:'工程结构通用规范 — 荷载分项系数',mand:1,body:'永久作用分项系数不应小于1.3，可变作用分项系数不应小于1.5。（演示节选，强制性条文）'}
+      ],
+      viz:{type:'bar',title:'楼面荷载基本组合设计值对比（kN/㎡，演示工况）',
+        data:[['标准组合 D+L',7.00],['1.3D + 1.5L',9.60],['1.35D + 1.5×0.7L',8.70]],
+        note:'D=4.5、L=2.5 kN/㎡ · 组合系数 ψc=0.7 · 计算结果仅供校核参考，以正式计算书为准'}
+    }
+  }
+},
+};
+
+/* ============ 扩展板块（全领域） ============ */
+const T=(docs,dsub,wk,hot,hsub)=>[
+  {lbl:'知识库文档',val:docs,sub:dsub},
+  {lbl:'本周问答',val:wk,sub:'较上周持平'},
+  {lbl:'引用命中率',val:'95%+',sub:'评测集 100 题'},
+  {lbl:'高频主题',val:hot,sub:hsub}
+];
+Object.assign(M,{
+/* ---- 商务与管理 ---- */
+contract:{
+  name:'Contract · 合同与法务', color:'var(--s1)',
+  kb:'知识库：合同范本 · FIDIC · 法规与判例 | 共 98 份 | 更新于 2026-08-16',
+  tiles:T('98','含 FIDIC 全系列','36','索赔','其次：变更 / 争议'),
+  kbList:[['GF-2017-0201','建设工程施工合同（示范文本）','2026-05'],
+          ['FIDIC 2017','红皮书/黄皮书/银皮书','2026-05'],
+          ['民法典合同编','及建工司法解释（一）','2026-06'],
+          ['索赔案例库','公司涉外/国内索赔案例 · 内部','2026-08']],
+  faqs:['因业主原因停工可以索赔哪些费用','工程变更的估价原则'],
+  chips:['因业主原因停工可以索赔哪些费用'],
+  answers:{'因业主原因停工可以索赔哪些费用':{
+    text:['因发包人原因导致停工的，承包人可主张<b>工期顺延 + 费用补偿</b>。费用通常包括：人员窝工费、机械闲置费（按台班折减）、周转材料租赁延长费、现场保管与维护费、保函及保险延期费用、相应管理费；利润是否可索赔取决于合同约定与停工性质。',
+      '<b>程序要点：</b>示范文本与 FIDIC 均要求在知道或应当知道索赔事件后 <b>28 天内</b>发出索赔意向通知，逾期可能丧失索赔权利；停工期间应做好同期记录（影像、签证、会议纪要），这是索赔成立的证据核心。'],
+    cites:[
+      {code:'GF-2017-0201',clause:'§19.1',title:'施工合同示范文本 — 承包人的索赔',body:'承包人应在知道或应当知道索赔事件发生后28天内，向监理人递交索赔意向通知书……（演示节选）'},
+      {code:'FIDIC 2017 红皮书',clause:'§20.2',title:'Claims — Notice of Claim',body:'The claiming Party shall give a Notice to the Engineer… not later than 28 days…（演示节选）'}],
+    viz:null}}
+},
+pm:{
+  name:'PM · 项目管理', color:'var(--s1)',
+  kb:'知识库：项目管理规范 · 工期定额 · 公司制度 | 共 76 份 | 更新于 2026-08-14',
+  tiles:T('76','含公司管理制度 24 份','28','进度','其次：资源 / 风险'),
+  kbList:[['GB/T 50326-2017','建设工程项目管理规范','2026-04'],
+          ['建筑安装工程工期定额','TY01-89-2016','2026-04'],
+          ['公司项目管理手册','PMO 制度与流程 · 内部','2026-07']],
+  faqs:['关键线路上的工序延误如何补救','总分包界面划分的常见争议点'],
+  chips:['关键线路上的工序延误如何补救'],
+  answers:{'关键线路上的工序延误如何补救':{
+    text:['关键线路上的工序总时差为零，其延误将直接顺延总工期，补救思路按优先级：<b>①网络优化</b>——将后续串行工序改为搭接/平行作业，重新压缩逻辑关系；<b>②资源强化（赶工）</b>——增加班组、延长作业时间，注意赶工费用与效率递减；<b>③技术替代</b>——改用工期更短的工艺（如预制替代现浇）。',
+      '同时应做工期-费用权衡分析（Time-Cost Trade-off），优先压缩单位时间赶工成本最低的工序；若延误由非承包人原因造成，先固定证据走工期索赔，再谈赶工补偿。'],
+    cites:[
+      {code:'GB/T 50326-2017',clause:'§8',title:'建设工程项目管理规范 — 进度管理',body:'项目进度计划应采用网络计划技术编制，动态监控关键线路……（演示节选）'}],
+    viz:null}}
+},
+hse:{
+  name:'HSE · 安全与环境', color:'var(--s1)',
+  kb:'知识库：安全法规 · 危大工程规定 · 检查标准 | 共 112 份 | 更新于 2026-08-17',
+  tiles:T('112','含部令/地方规定','42','危大工程','其次：临电 / 高处作业'),
+  kbList:[['住建部令第37号','危大工程安全管理规定（附范围）','2026-05'],
+          ['JGJ 59-2011','建筑施工安全检查标准','2026-05'],
+          ['GB 51210-2016','建筑施工脚手架安全技术统一标准','2026-05']],
+  faqs:['哪些危大工程需要专家论证','基坑周边临边防护要求'],
+  chips:['哪些危大工程需要专家论证'],
+  answers:{'哪些危大工程需要专家论证':{
+    text:['按住建部令第 37 号及配套文件，危大工程需编制<b>专项施工方案</b>；达到"超过一定规模"标准的，专项方案还须组织<b>专家论证</b>。常用门槛对照如下（节选）：'],
+    cites:[
+      {code:'住建部令第37号',clause:'附件1/2',title:'危险性较大的分部分项工程安全管理规定',mand:1,body:'超过一定规模的危大工程，施工单位应当组织召开专家论证会对专项施工方案进行论证……（演示节选）'}],
+    viz:{type:'table',title:'危大工程门槛对照（节选，演示）',
+      head:['分部分项工程','需专项方案','需专家论证'],
+      rows:[
+        ['基坑工程','开挖深度 ≥3m（或 <3m 但地质复杂）',['开挖深度 ≥5m','critical']],
+        ['模板工程（高支模）','搭设高度 ≥5m 等',['高度 ≥8m 或跨度 ≥18m 或总荷载 ≥15kN/㎡','critical']],
+        ['起重吊装','单件 ≥10kN 等',['单件 ≥100kN','critical']],
+        ['脚手架','落地式 ≥24m 等',['落地式 ≥50m；悬挑 ≥20m','critical']]],
+      note:'红色列为触发专家论证的门槛 · 完整清单以现行文件为准'}}}
+},
+/* ---- 房建工程 ---- */
+mep:{
+  name:'MEP · 机电（水暖电）', color:'var(--s2)',
+  kb:'知识库：给排水/暖通/电气规范 · 产品手册 | 共 356 份 | 更新于 2026-08-15',
+  tiles:T('356','覆盖水/暖/电三专业','92','空调负荷','其次：消防水 / 配电'),
+  kbList:[['GB 55020-2021','建筑给水排水与节水通用规范','2026-04'],
+          ['GB 50736-2012','民用建筑供暖通风与空气调节设计规范','2026-04'],
+          ['GB 55024-2022','建筑电气与智能化通用规范','2026-04'],
+          ['GB 55015-2021','建筑节能与可再生能源利用通用规范','2026-04']],
+  faqs:['办公建筑夏季空调室内设计参数','消防水池有效容积如何确定'],
+  chips:['办公建筑夏季空调室内设计参数'],
+  answers:{'办公建筑夏季空调室内设计参数':{
+    text:['舒适性空调下，办公建筑夏季室内设计参数的常用取值如下表。注意节能通用规范对全年供暖空调能耗有强制性指标，室内参数取值应与节能计算口径一致；人员新风量办公取 <b>30 m³/(h·人)</b>。'],
+    cites:[
+      {code:'GB 50736-2012',clause:'§3.0.2',title:'供暖通风与空气调节设计规范 — 室内设计参数',body:'舒适性空调夏季：温度24~28℃，相对湿度40%~70%……（演示节选）'},
+      {code:'GB 55015-2021',clause:'§2',title:'建筑节能通用规范 — 能耗指标',mand:1,body:'新建居住建筑和公共建筑平均设计能耗水平……（演示节选，强制性条文）'}],
+    viz:{type:'table',title:'办公建筑夏季空调室内设计参数（常用取值，演示）',
+      head:['参数','常用取值','备注'],
+      rows:[
+        ['室内温度','26℃（24~28℃）',['✓ 兼顾舒适与节能','good']],
+        ['相对湿度','≤60%（40%~70%）',['✓','good']],
+        ['人均新风量','30 m³/(h·人)',['✓ 办公类别','good']],
+        ['风速','≤0.3 m/s',['✓','good']]],
+      note:'演示表 · 特殊工艺房间（机房/档案库等）按专用规范另行取值'}}}
+},
+geotech:{
+  name:'Geotech · 岩土与地基', color:'var(--s2)',
+  kb:'知识库：地基基础 · 基坑支护 · 桩基规范 | 共 188 份 | 更新于 2026-08-12',
+  tiles:T('188','含地区经验参数库','48','基坑支护','其次：桩基 / 降水'),
+  kbList:[['GB 55003-2021','建筑与市政地基基础通用规范','2026-03'],
+          ['GB 50007-2011','建筑地基基础设计规范','2026-03'],
+          ['JGJ 120-2012','建筑基坑支护技术规程','2026-03'],
+          ['JGJ 94-2008','建筑桩基技术规范','2026-03']],
+  faqs:['基坑支护结构安全等级如何划分','抗浮设防水位如何确定'],
+  chips:['基坑支护结构安全等级如何划分'],
+  answers:{'基坑支护结构安全等级如何划分':{
+    text:['基坑支护设计应按<b>破坏后果的严重程度</b>划分安全等级，并对应不同的重要性系数 γ₀。同一基坑不同侧壁可分别定级（如邻地铁侧取一级、空旷侧取二级），这是优化支护造价的常用做法。'],
+    cites:[
+      {code:'JGJ 120-2012',clause:'§3.1.3',title:'建筑基坑支护技术规程 — 安全等级',body:'支护结构破坏、土体失稳或过大变形对基坑周边环境及地下结构施工影响很严重的为一级……（演示节选）'}],
+    viz:{type:'table',title:'基坑支护结构安全等级（JGJ 120-2012）',
+      head:['安全等级','破坏后果','重要性系数 γ₀'],
+      rows:[
+        ['一级','很严重（邻近地铁/重要管线/历史建筑）',['1.10','good']],
+        ['二级','严重',['1.00','good']],
+        ['三级','不严重（空旷场地、浅基坑）',['0.90','muted']]],
+      note:'同一基坑可按侧壁分别定级 · 演示表'}}}
+},
+interior:{
+  name:'Interior · 装饰装修', color:'var(--s2)',
+  kb:'知识库：装修防火 · 验收标准 · 材料库 | 共 142 份 | 更新于 2026-08-10',
+  tiles:T('142','含材料燃烧性能库','31','装修防火','其次：验收 / 环保限量'),
+  kbList:[['GB 50222-2017','建筑内部装修设计防火规范','2026-04'],
+          ['GB 50210-2018','建筑装饰装修工程质量验收标准','2026-04'],
+          ['GB 18580系列','装修材料有害物质限量','2026-04']],
+  faqs:['高层公共建筑顶棚装修材料燃烧性能要求','木饰面进场复验项目'],
+  chips:['高层公共建筑顶棚装修材料燃烧性能要求'],
+  answers:{'高层公共建筑顶棚装修材料燃烧性能要求':{
+    text:['高层民用公共建筑的<b>顶棚装修材料一般应采用 A 级</b>（不燃性）材料；墙面视场所多为 A 或 B1 级。疏散走道、安全出口门厅的顶棚<b>必须为 A 级</b>。设有自动灭火系统或火灾自动报警系统时，部分部位可按规范降低一级（顶棚除外的情形须逐条核对）。',
+      '常见误区：木质吊顶格栅刷防火涂料后仍多为 B1 级而非 A 级，用于疏散走道顶棚会被审查驳回；金属复合板须核对芯材等级。'],
+    cites:[
+      {code:'GB 50222-2017',clause:'§5.2 / 表5.2.1',title:'建筑内部装修设计防火规范 — 高层民用建筑',body:'高层民用建筑内部各部位装修材料的燃烧性能等级不应低于表5.2.1的规定……（演示节选）'}],
+    viz:null}}
+},
+landscape:{
+  name:'Landscape · 景观园林', color:'var(--s2)',
+  kb:'知识库：园林规范 · 苗木库 · 种植土标准 | 共 86 份 | 更新于 2026-08-08',
+  tiles:T('86','含地区苗木价格库','19','屋顶绿化','其次：种植土 / 灌溉'),
+  kbList:[['CJJ 82-2012','园林绿化工程施工及验收规范','2026-03'],
+          ['JGJ 155-2013','种植屋面工程技术规程','2026-03'],
+          ['地区苗木库','规格/价格/成活率 · 内部','2026-08']],
+  faqs:['屋顶绿化覆土荷载如何取值','大乔木非季节移植的技术措施'],
+  chips:['屋顶绿化覆土荷载如何取值'],
+  answers:{'屋顶绿化覆土荷载如何取值':{
+    text:['种植屋面荷载应按<b>饱和状态</b>计算：种植土取饱和湿容重（改良轻质土约 8~12 kN/m³，田园土约 16~18 kN/m³）乘以覆土厚度；此外尚应计入排（蓄）水层、植被层重量，<b>大乔木按集中荷载单独提资给结构专业</b>（含土球与支撑，常取 8~15 kN/株级别，视规格）。',
+      '协同要点：景观覆土范围与厚度变更必须重新提资结构复核——这是跨板块（Landscape × Structure）问题，正式版会自动路由双板块协同回答。'],
+    cites:[
+      {code:'JGJ 155-2013',clause:'§3.2',title:'种植屋面工程技术规程 — 荷载',body:'种植屋面结构荷载应包括种植土饱和水容重、植物荷载及排蓄水层……（演示节选）'}],
+    viz:null}}
+},
+/* ---- 交通基础设施 ---- */
+road:{
+  name:'Road · 道路工程', color:'var(--s3)',
+  kb:'知识库：公路/城市道路规范 · 路面设计 | 共 214 份 | 更新于 2026-08-14',
+  tiles:T('214','公路+市政道路双体系','56','路面结构','其次：线形 / 路基'),
+  kbList:[['JTG B01-2014','公路工程技术标准','2026-03'],
+          ['JTG D30-2015','公路路基设计规范','2026-03'],
+          ['JTG D50-2017','公路沥青路面设计规范','2026-03'],
+          ['CJJ 37-2012(2016年版)','城市道路工程设计规范','2026-03']],
+  faqs:['各等级公路的设计速度取值','沥青路面结构层常用组合'],
+  chips:['各等级公路的设计速度取值'],
+  answers:{'各等级公路的设计速度取值':{
+    text:['按 JTG B01-2014，各等级公路设计速度取值如下表。选用时注意：同一条公路可分段采用不同设计速度，但相邻路段速度差<b>不宜大于 20 km/h</b>；设计速度决定了平曲线半径、超高、视距等一整套线形指标，立项后调整代价很大。'],
+    cites:[
+      {code:'JTG B01-2014',clause:'§3.5',title:'公路工程技术标准 — 设计速度',body:'高速公路设计速度应采用120、100、80km/h……（演示节选）'}],
+    viz:{type:'table',title:'各等级公路设计速度（JTG B01-2014）',
+      head:['公路等级','设计速度 (km/h)','车道数'],
+      rows:[
+        ['高速公路','120 / 100 / 80',['≥4 车道','good']],
+        ['一级公路','100 / 80 / 60',['≥4 车道','good']],
+        ['二级公路','80 / 60',['2 车道','good']],
+        ['三级公路','40 / 30',['2 车道','muted']],
+        ['四级公路','30 / 20',['2 或 1 车道','muted']]],
+      note:'相邻路段设计速度差不宜大于 20 km/h · 演示表'}}}
+},
+bridge:{
+  name:'Bridge · 桥梁工程', color:'var(--s3)',
+  kb:'知识库：桥涵规范 · 通用图 · 养护标准 | 共 246 份 | 更新于 2026-08-14',
+  tiles:T('246','含通用图 60 套','44','车辆荷载','其次：支座 / 抗震'),
+  kbList:[['JTG D60-2015','公路桥涵设计通用规范','2026-03'],
+          ['JTG 3362-2018','公路钢筋混凝土及预应力混凝土桥涵设计规范','2026-03'],
+          ['JTG/T 2231-01','公路桥梁抗震设计规范','2026-03']],
+  faqs:['公路桥梁车辆荷载等级如何选用','连续梁桥支座更换的顶升要点'],
+  chips:['公路桥梁车辆荷载等级如何选用'],
+  answers:{'公路桥梁车辆荷载等级如何选用':{
+    text:['公路桥涵汽车荷载分为<b>公路—Ⅰ级</b>和<b>公路—Ⅱ级</b>两个等级，由车道荷载（均布 qk + 集中 Pk）和车辆荷载组成：高速公路、一级公路及二级公路上的桥涵采用公路—Ⅰ级；三、四级公路采用公路—Ⅱ级（其荷载效应为Ⅰ级的 0.75 倍）。',
+      '四级公路上的小跨径桥涵在满足条件时可对车辆荷载效应折减；桥梁若有重载交通（矿区、港区集疏运），应做专项荷载论证而不是直接套级。'],
+    cites:[
+      {code:'JTG D60-2015',clause:'§4.3.1',title:'公路桥涵设计通用规范 — 汽车荷载',body:'汽车荷载分为公路—Ⅰ级和公路—Ⅱ级两个等级……车道荷载由均布荷载和集中荷载组成。（演示节选）'}],
+    viz:{type:'table',title:'汽车荷载等级选用（JTG D60-2015）',
+      head:['公路等级','荷载等级','说明'],
+      rows:[
+        ['高速 / 一级 / 二级','公路—Ⅰ级',['标准取值','good']],
+        ['三级 / 四级','公路—Ⅱ级',['效应为Ⅰ级的 0.75 倍','good']],
+        ['重载交通线路','专项论证',['矿区/港区应做轴载专项分析','critical']]],
+      note:'演示表 · 城市桥梁按 CJJ 11 采用城—A/城—B 级'}}}
+},
+tunnel:{
+  name:'Tunnel · 隧道工程', color:'var(--s3)',
+  kb:'知识库：公路/铁路隧道规范 · 支护图集 | 共 158 份 | 更新于 2026-08-13',
+  tiles:T('158','含典型支护断面库','32','围岩分级','其次：通风 / 防排水'),
+  kbList:[['JTG 3370.1-2018','公路隧道设计规范 第一册 土建工程','2026-03'],
+          ['GB/T 50218-2014','工程岩体分级标准','2026-03'],
+          ['监控量测数据库','在建隧道量测数据 · 内部','2026-08']],
+  faqs:['围岩分级与典型支护参数对应关系','浅埋偏压段进洞方案要点'],
+  chips:['围岩分级与典型支护参数对应关系'],
+  answers:{'围岩分级与典型支护参数对应关系':{
+    text:['公路隧道围岩按稳定性分为 <b>Ⅰ~Ⅵ 级</b>（Ⅰ最好、Ⅵ最差，按 BQ 值及修正确定），复合式衬砌的支护强度随级别递增。典型对应关系如下表——实际支护参数应结合埋深、跨度与监控量测动态调整（新奥法核心）：'],
+    cites:[
+      {code:'JTG 3370.1-2018',clause:'§8/附录',title:'公路隧道设计规范 — 复合式衬砌支护参数',body:'两车道隧道复合式衬砌的设计参数可按表选用，并根据监控量测结果调整……（演示节选）'},
+      {code:'GB/T 50218-2014',clause:'§4',title:'工程岩体分级标准 — BQ 分级',body:'岩体基本质量指标BQ应根据岩石坚硬程度和岩体完整程度确定……（演示节选）'}],
+    viz:{type:'table',title:'围岩级别与典型支护（两车道公路隧道，演示）',
+      head:['围岩级别','稳定性','典型初期支护'],
+      rows:[
+        ['Ⅰ~Ⅱ','稳定~基本稳定',['局部喷锚','good']],
+        ['Ⅲ','局部掉块',['系统锚杆+喷砼+局部钢筋网','good']],
+        ['Ⅳ','易坍塌',['系统锚喷+钢筋网+型钢/格栅钢架','muted']],
+        ['Ⅴ~Ⅵ','极易坍塌、自稳时间短',['超前支护+强钢架+仰拱及时闭合','critical']]],
+      note:'演示表 · 实际参数按规范附录并结合监控量测动态设计'}}}
+},
+rail:{
+  name:'Rail · 铁路与轨道交通', color:'var(--s3)',
+  kb:'知识库：高铁/普铁/地铁规范 · 限界图 | 共 196 份 | 更新于 2026-08-13',
+  tiles:T('196','高铁+城轨双体系','38','线路平纵','其次：限界 / 轨道'),
+  kbList:[['TB 10621-2014','高速铁路设计规范','2026-03'],
+          ['GB 50157-2013','地铁设计规范','2026-03'],
+          ['TB 10001-2016','铁路路基设计规范','2026-03']],
+  faqs:['350km/h 高铁平面最小曲线半径','地铁正线最大坡度限值'],
+  chips:['350km/h 高铁平面最小曲线半径'],
+  answers:{'350km/h 高铁平面最小曲线半径':{
+    text:['350 km/h 高速铁路的平面最小曲线半径：<b>一般条件下 7,000 m，困难条件下 6,100 m</b>（无砟轨道，据 TB 10621-2014；有砟轨道应适当加大）。同时注意最大半径不宜大于 12,000 m，缓和曲线长度按超高时变率控制。',
+      '曲线半径直接锁定线位走廊，是可研阶段与地方规划博弈的核心指标之一；如需绕避敏感点压半径，须同步核查超高、欠超高与舒适度指标。'],
+    cites:[
+      {code:'TB 10621-2014',clause:'§5.2',title:'高速铁路设计规范 — 平面曲线半径',body:'设计速度350km/h：最小曲线半径一般条件7000m，困难条件6100m……（演示节选）'}],
+    viz:{type:'table',title:'高铁平面最小曲线半径（TB 10621-2014，演示）',
+      head:['设计速度','一般条件','困难条件'],
+      rows:[
+        ['350 km/h','7,000 m',['6,100 m','muted']],
+        ['300 km/h','5,000 m',['4,500 m','muted']],
+        ['250 km/h','3,500 m',['3,000 m','muted']]],
+      note:'无砟轨道取值 · 有砟轨道适当加大 · 以规范原文为准（演示表）'}}}
+},
+airport:{
+  name:'Airport · 机场工程', color:'var(--s3)',
+  kb:'知识库：飞行区标准 · 道面设计 · 净空 | 共 88 份 | 更新于 2026-08-11',
+  tiles:T('88','含 ICAO 附件14','16','飞行区等级','其次：道面 / 净空'),
+  kbList:[['MH 5001-2021','民用机场飞行区技术标准','2026-03'],
+          ['MH/T 5004','民用机场水泥混凝土道面设计规范','2026-03'],
+          ['ICAO Annex 14','Aerodromes（英文原版）','2026-03']],
+  faqs:['4E 与 4F 飞行区等级的区别','跑道端安全区（RESA）尺寸要求'],
+  chips:['4E 与 4F 飞行区等级的区别'],
+  answers:{'4E 与 4F 飞行区等级的区别':{
+    text:['飞行区等级由<b>数字（基准飞行场地长度）+ 字母（机型翼展/主起落架外轮间距）</b>组成。4E 与 4F 的数字相同（基准场地长度 ≥1,800 m），差别在字母位：E 对应翼展 52~65 m（如 B777、B747-400），F 对应 65~80 m（如 A380、B747-8）。',
+      '升级 4F 的主要代价：跑道宽度由 45 m 增至 60 m、滑行道及道肩加宽、跑道-滑行道间距加大、机位与消防等级同步提升——通常只在有明确 F 类机型运行需求时才按 4F 建设。'],
+    cites:[
+      {code:'MH 5001-2021',clause:'§3.1',title:'民用机场飞行区技术标准 — 飞行区指标',body:'飞行区指标Ⅰ按基准飞行场地长度分为1、2、3、4；指标Ⅱ按翼展分为A~F……（演示节选）'}],
+    viz:{type:'table',title:'4E / 4F 关键指标对比（MH 5001-2021，演示）',
+      head:['指标','4E','4F'],
+      rows:[
+        ['代表机型','B777 / B747-400',['A380 / B747-8','muted']],
+        ['翼展','52~65 m',['65~80 m','muted']],
+        ['跑道宽度','45 m（含道肩60m）',['60 m（含道肩75m）','critical']],
+        ['平行滑行道中线距跑道中线','182.5 m',['190 m','muted']]],
+      note:'演示表 · 具体以 MH 5001-2021 及机型适配报告为准'}}}
+},
+port:{
+  name:'Port · 港口与航道', color:'var(--s3)',
+  kb:'知识库：海港/河港规范 · 水文资料 | 共 104 份 | 更新于 2026-08-10',
+  tiles:T('104','含水文数据库','14','码头水深','其次：防波堤 / 系泊'),
+  kbList:[['JTS 165-2013','海港总体设计规范','2026-03'],
+          ['JTS 167-2018','码头结构设计规范','2026-03'],
+          ['JTS 145-2015','港口与航道水文规范','2026-03']],
+  faqs:['码头前沿设计水深如何确定','高桩码头与重力式码头的适用条件'],
+  chips:['码头前沿设计水深如何确定'],
+  answers:{'码头前沿设计水深如何确定':{
+    text:['码头前沿设计水深 = <b>设计船型满载吃水 + 富裕深度</b>，富裕深度包括：龙骨下最小富裕深度（按底质，岩石底更大）、波浪富裕深度、船舶航行下沉量（靠泊速度相关）、备淤富裕深度（回淤强度 × 疏浚间隔）。',
+      '基准面采用当地理论最低潮面（设计低水位）；对分期发展的码头，前沿结构按远期大船水深预留、先期浅挖是常见的总体设计策略。'],
+    cites:[
+      {code:'JTS 165-2013',clause:'§5.3',title:'海港总体设计规范 — 码头前沿设计水深',body:'码头前沿设计水深应根据设计船型满载吃水及富裕深度确定……（演示节选）'}],
+    viz:null}}
+},
+municipal:{
+  name:'Municipal · 市政管网', color:'var(--s3)',
+  kb:'知识库：给排水/管廊/燃气热力规范 | 共 172 份 | 更新于 2026-08-12',
+  tiles:T('172','含综合管廊图集','36','排水重现期','其次：管廊 / 顶管'),
+  kbList:[['GB 50014-2021','室外排水设计标准','2026-03'],
+          ['GB 50013-2018','室外给水设计标准','2026-03'],
+          ['GB 50838-2015','城市综合管廊工程技术规范','2026-03']],
+  faqs:['雨水管渠设计重现期如何选取','综合管廊入廊管线的舱室分配原则'],
+  chips:['雨水管渠设计重现期如何选取'],
+  answers:{'雨水管渠设计重现期如何选取':{
+    text:['按 GB 50014-2021，雨水管渠设计重现期根据城区类型、地区重要性分类取值（下表）；同时应与<b>内涝防治设计重现期</b>（20~100 年，按城市规模）双标准校核——管渠标准管"排得走"，内涝标准管"淹不了"，两套体系不能混用。'],
+    cites:[
+      {code:'GB 50014-2021',clause:'§4.1 / 表4.1.3',title:'室外排水设计标准 — 雨水管渠设计重现期',body:'雨水管渠设计重现期应根据汇水地区性质、城镇类型……按表4.1.3取值。（演示节选）'}],
+    viz:{type:'table',title:'雨水管渠设计重现期（GB 50014-2021，超大城市，演示）',
+      head:['汇水区类型','设计重现期（年）','备注'],
+      rows:[
+        ['中心城区','3~5',['常规','good']],
+        ['非中心城区','2~3',['常规','good']],
+        ['中心城区重要地区','5~10',['行政中心/商务区','muted']],
+        ['下穿立交 / 地下通道','30~50',['积水高风险点','critical']]],
+      note:'另按内涝防治重现期（超大城市100年）双标准校核 · 演示表'}}}
+},
+traffic:{
+  name:'Traffic · 交通工程', color:'var(--s3)',
+  kb:'知识库：标志标线 · 信号 · 智慧交通 | 共 96 份 | 更新于 2026-08-09',
+  tiles:T('96','含智慧交通白皮书','18','信号配时','其次：标志标线 / 仿真'),
+  kbList:[['GB 5768系列','道路交通标志和标线','2026-03'],
+          ['GB 14886-2016','道路交通信号灯设置与安装规范','2026-03'],
+          ['CJJ 152-2010','城市道路交叉口设计规程','2026-03']],
+  faqs:['信号交叉口周期时长的合理范围','什么情况下应设置交通信号灯'],
+  chips:['信号交叉口周期时长的合理范围'],
+  answers:{'信号交叉口周期时长的合理范围':{
+    text:['信号周期一般在 <b>60~120 s</b> 之间为宜，特大流量交叉口<b>不宜超过 180 s</b>：周期过短则绿灯损失时间占比高、通行能力下降；过长则支路与行人等待过久，易诱发闯灯。工程上常以 Webster 公式估算最佳周期 C₀=(1.5L+5)/(1-Y)，再结合实测流量微调。',
+      '行人过街需求是下限约束：绿灯时长须满足行人以 1.0~1.2 m/s 过完人行横道；相位数越多损失时间越大，周期应相应加长。'],
+    cites:[
+      {code:'CJJ 152-2010',clause:'§7',title:'城市道路交叉口设计规程 — 信号控制',body:'信号周期时长应根据交叉口流量、相位方案综合确定……（演示节选）'}],
+    viz:null}}
+},
+/* ---- 支撑板块 ---- */
+survey:{
+  name:'Survey · 勘察测绘', color:'var(--s4)',
+  kb:'知识库：勘察规范 · 测量标准 · 地质资料 | 共 118 份 | 更新于 2026-08-08',
+  tiles:T('118','含区域地质资料库','15','勘察等级','其次：控制测量 / 监测'),
+  kbList:[['GB 55017-2021','工程勘察通用规范','2026-03'],
+          ['GB 50021-2001(2009年版)','岩土工程勘察规范','2026-03'],
+          ['GB 50026-2020','工程测量标准','2026-03']],
+  faqs:['岩土工程勘察等级如何划分','详勘钻孔间距与深度要求'],
+  chips:['岩土工程勘察等级如何划分'],
+  answers:{'岩土工程勘察等级如何划分':{
+    text:['岩土工程勘察等级由三个要素组合确定：<b>工程重要性等级</b>（一/二/三级，按破坏后果）、<b>场地复杂程度等级</b>（一/二/三级，按地形地貌、地震、不良地质作用）、<b>地基复杂程度等级</b>。三者中任一为一级即定为<b>甲级</b>；均为三级为丙级；其余为乙级。',
+      '勘察等级决定钻孔布置密度、原位测试与室内试验工作量，也决定收费基准——审核勘察方案时先核对定级依据是否成立。'],
+    cites:[
+      {code:'GB 50021-2001(2009年版)',clause:'§3.1',title:'岩土工程勘察规范 — 勘察等级划分',body:'岩土工程勘察等级可分为甲级、乙级、丙级……（演示节选）'}],
+    viz:null}}
+},
+construction:{
+  name:'Construction · 施工技术', color:'var(--s4)',
+  kb:'知识库：施工规范 · 工艺工法 · 验收标准 | 共 268 份 | 更新于 2026-08-16',
+  tiles:T('268','含公司工法 46 项','62','大体积砼','其次：预应力 / 钢结构安装'),
+  kbList:[['GB 50666-2011','混凝土结构工程施工规范','2026-04'],
+          ['GB 50496-2018','大体积混凝土施工标准','2026-04'],
+          ['公司工法库','省部级工法 46 项 · 内部','2026-08']],
+  faqs:['大体积混凝土温控指标','冬期施工混凝土受冻临界强度'],
+  chips:['大体积混凝土温控指标'],
+  answers:{'大体积混凝土温控指标':{
+    text:['大体积混凝土施工温控的四项核心指标见下表。实测超限时的处置：里表温差超限→加强保温（先保温后降温的顺序不能反）；降温速率超限→延缓拆除保温层；必要时启动冷却水管。测温点按厚度方向表层/中部/底部布置，浇筑后 1~3 天是温峰关键期。'],
+    cites:[
+      {code:'GB 50496-2018',clause:'§4.2 / §6',title:'大体积混凝土施工标准 — 温控指标与监测',body:'混凝土浇筑体的里表温差不宜大于25℃，降温速率不宜大于2.0℃/d……（演示节选）'}],
+    viz:{type:'table',title:'大体积混凝土温控指标（GB 50496-2018，演示）',
+      head:['指标','限值','超限风险'],
+      rows:[
+        ['入模温度','≤30℃',['温峰过高','muted']],
+        ['里表温差','≤25℃',['内约束温度裂缝','critical']],
+        ['降温速率','≤2.0℃/d',['降温收缩裂缝','critical']],
+        ['表面与大气温差','≤20℃（拆保温时）',['表面裂缝','muted']]],
+      note:'演示表 · 温控方案应经热工计算并现场实测验证'}}}
+},
+rwe:{
+  name:'E&M · 四电与机电系统', color:'var(--s3)',
+  kb:'知识库：通信/信号/电力/电化 · 轨交机电 | 共 132 份 | 更新于 2026-08-15',
+  tiles:T('132','铁路四电+城轨机电','26','信号系统','其次：牵引供电 / 通信'),
+  kbList:[['TB 10007-2017','铁路信号设计规范','2026-03'],
+          ['TB 10009-2016','铁路电力牵引供电设计规范','2026-03'],
+          ['GB 50157-2013','地铁设计规范（机电系统章节）','2026-03']],
+  faqs:['ATP、ATO、ATS 如何分工协作','AC 25kV 与 DC 1500V 牵引供电制式的适用场景'],
+  chips:['ATP、ATO、ATS 如何分工协作'],
+  answers:{'ATP、ATO、ATS 如何分工协作':{
+    text:['在基于通信的列控系统（CBTC）中，三个子系统各司其职、层级清晰：<b>ATP 是安全核心</b>（按安全完整性等级 SIL4 开发），负责超速防护、移动授权计算与紧急制动，任何驾驶行为都不能突破 ATP 的安全包络；<b>ATO 在 ATP 包络内自动驾驶</b>，负责牵引/制动控制、节能操纵曲线与站台精确停车；<b>ATS 负责行车调度与监督</b>，执行运行图、调整交路、向调度员呈现全线状态。',
+      '一句话记忆：ATS 管「让哪列车去哪」，ATP 管「绝不允许出危险」，ATO 管「怎么开得又稳又省」。联锁（CI）与 ATP 同为安全设备，负责进路与道岔的安全联锁。'],
+    cites:[
+      {code:'GB 50157-2013',clause:'§19（信号）',title:'地铁设计规范 — 信号系统构成',body:'信号系统宜由列车自动监控（ATS）、列车自动防护（ATP）、列车自动运行（ATO）及联锁等子系统构成……（演示节选）'}],
+    viz:{type:'table',title:'列控子系统分工（CBTC，演示）',
+      head:['子系统','核心职责','安全属性'],
+      rows:[
+        ['ATP 列车自动防护','超速防护 / 移动授权 / 紧急制动',['SIL4 安全设备','critical']],
+        ['CI 联锁','进路排列 / 道岔与信号联锁',['SIL4 安全设备','critical']],
+        ['ATO 列车自动运行','自动驾驶 / 节能操纵 / 精确停车',['非安全（受 ATP 防护）','good']],
+        ['ATS 列车自动监控','运行图执行 / 调度指挥 / 状态监视',['非安全','muted']]],
+      note:'红色行为安全完整性等级 SIL4 的安全设备 · 演示表'}}}
+},
+water:{
+  name:'Hydro · 水利水电', color:'var(--s3)',
+  kb:'知识库：防洪标准 · 等级划分 · 水工结构 | 共 146 份 | 更新于 2026-08-14',
+  tiles:T('146','含水文序列资料','22','特征水位','其次：坝工 / 防洪标准'),
+  kbList:[['GB 50201-2014','防洪标准','2026-03'],
+          ['SL 252-2017','水利水电工程等级划分及洪水标准','2026-03'],
+          ['SL 319-2018','混凝土重力坝设计规范','2026-03']],
+  faqs:['水库特征水位有哪些','重力坝抗滑稳定验算的工况组合'],
+  chips:['水库特征水位有哪些'],
+  answers:{'水库特征水位有哪些':{
+    text:['水库调度与工程设计围绕一组<b>特征水位</b>展开，自低到高依次为（含义见下表）：死水位 → 防洪限制水位（汛限水位）→ 正常蓄水位 → 防洪高水位 → 设计洪水位 → 校核洪水位。',
+      '几个易混点：<b>正常蓄水位与汛限水位的差</b>就是汛期腾出的防洪库容；<b>设计/校核洪水位</b>对应不同重现期洪水（由工程等别按 SL 252 确定），校核工况下允许部分建筑物接近极限状态但不得溃坝。'],
+    cites:[
+      {code:'SL 252-2017',clause:'§4',title:'水利水电工程等级划分及洪水标准',body:'水库工程的洪水标准应根据工程等别与建筑物级别按表确定……（演示节选）'}],
+    viz:{type:'table',title:'水库特征水位（自低到高，演示）',
+      head:['特征水位','含义','主要用途'],
+      rows:[
+        ['死水位','正常运用中允许消落的最低水位',['兴利库容下限','muted']],
+        ['汛限水位','汛期允许兴利蓄水的上限',['腾出防洪库容','good']],
+        ['正常蓄水位','正常运用中允许蓄到的最高水位',['兴利库容上限','good']],
+        ['防洪高水位','调度下游防洪对象设计洪水时的最高水位',['防洪库容上限','muted']],
+        ['设计洪水位','遇设计标准洪水时坝前最高水位',['建筑物设计控制','critical']],
+        ['校核洪水位','遇校核标准洪水时坝前最高水位',['大坝安全校核','critical']]],
+      note:'演示表 · 各水位数值由调洪演算确定，以批复的调度规程为准'}}}
+},
+bim:{
+  name:'BIM · 数字化', color:'var(--s4)',
+  kb:'知识库：BIM 标准 · 交付要求 · 软件手册 | 共 74 份 | 更新于 2026-08-07',
+  tiles:T('74','含公司建模标准','21','模型精细度','其次：交付 / 协同平台'),
+  kbList:[['GB/T 51301-2018','建筑信息模型设计交付标准','2026-03'],
+          ['GB/T 51235-2017','建筑信息模型施工应用标准','2026-03'],
+          ['公司BIM建模标准','命名/拆分/属性规则 · 内部','2026-07']],
+  faqs:['各设计阶段 BIM 模型精细度要求','正向设计与翻模的成本差异'],
+  chips:['各设计阶段 BIM 模型精细度要求'],
+  answers:{'各设计阶段 BIM 模型精细度要求':{
+    text:['国标体系用<b>几何表达精度 G1~G4</b> 与<b>信息深度 N1~N4</b> 双维度描述模型精细度（对应国际惯称的 LOD100~400）。各阶段常用对应关系如下表；合同中应明确按国标双维度约定交付物，避免用含糊的"LOD350"引发验收争议。'],
+    cites:[
+      {code:'GB/T 51301-2018',clause:'§4',title:'建筑信息模型设计交付标准 — 精细度等级',body:'模型精细度由几何表达精度和信息深度等级共同定义……（演示节选）'}],
+    viz:{type:'table',title:'设计阶段与模型精细度对应（演示）',
+      head:['阶段','几何精度','信息深度','惯称'],
+      rows:[
+        ['方案设计','G1','N1',['LOD 100','muted']],
+        ['初步设计','G2','N2',['LOD 200','muted']],
+        ['施工图设计','G3','N3',['LOD 300','good']],
+        ['深化/竣工','G4','N4',['LOD 400+','good']]],
+      note:'演示表 · 合同交付要求以国标双维度（G/N）表述为准'}}}
+},
+});
+
+/* ============ 状态与渲染 ============ */
+let cur='overview';
+const $=id=>document.getElementById(id);
+
+/* ---------- i18n ---------- */
+const L={
+zh:{
+  entry:'入口',spec:'专业板块',common:'通用板块（全类型复用）',ptype:'项目类型',
+  overviewName:'综合入口 · 智能路由',
+  chat:'💬 板块问答',clear:'清空对话',exp:'导出对话',kbPanel:'📚 知识库收录',faq:'🔥 团队高频问题',
+  send:'发送',
+  phDemo:'向本板块 Agent 提问…（演示模式请点击推荐问题，或接入 API 后自由提问）',
+  phLive:m=>`向本板块 Agent 真实提问（${m}）…`,
+  welcome:'点击下方推荐问题，或直接输入提问。',
+  searching:'正在检索板块知识库…',thinking:'正在思考…',
+  demoOnly:'演示模式仅内置了推荐问题的示例回答。点击左下角「⚙️ 接入模型 API」后，本板块 Agent 即可真实回答任意问题（带引用与自动图表）。',
+  disclaimer:'⚠️ 回答由 AI 生成，仅供参考，设计与计价决策请以现行有效规范及正式文件为准。',
+  citeHint:'点击展开原文',mand:'强条',copy:'复制',copied:'✓ 已复制',
+  agentChecked:'已检索知识库',
+  kbUser:'自建知识库',kbManage:'管理 / 添加',
+  kbHit:n=>`🔍 命中自建知识库 ${n} 条，已注入上下文`,
+  genViz:'📊 正在生成图表/引用…',
+  bannerLive:m=>`🟢 <b>真实问答模式</b> — 各板块 Agent 均可自由提问，回答自动附引用与图表；自建知识库条目会被检索并注入上下文。<span class="mode-pill live">已接入 · ${m}</span>`,
+  bannerDemo:`🔬 <b>演示模式</b> — 回答为预置示例。点击左下角「⚙️ 接入模型 API」填入任意 OpenAI 兼容接口（DeepSeek / 通义 / Kimi / GLM…），全部板块即可真实问答。<span class="mode-pill">未接入</span>`,
+  err:e=>`请求失败：${e}<br>常见原因：API Key 无效 / 余额不足 / Base URL 或模型名错误 / 该服务商接口不允许浏览器跨域（CORS）。`,
+  langBtn:'🌐 English',apiBtn:'⚙️ 接入模型 API',themeBtn:'切换深/浅色',
+  logoSub:'土木/交通基础设施 · 分板块智能助手',
+  ovTile0:'当前项目类型',ovTile1:'本类型专业板块',ovTile1Sub:n=>`另有 ${n} 个通用板块复用`,
+  ovKb:tp=>`当前项目类型：${tp} — 跨板块提问由路由 Agent 分发至该类型下的板块知识库`,
+  exportEmpty:'当前对话为空',
+  kbmTitle:'📚 板块知识库管理',
+  kbmSub:'为当前板块添加规范条文/内部标准摘录。接入 API 后提问时会自动检索相关条目并注入上下文，模型将优先依据这些内容回答并给出准确引用——这是一个轻量级的本地 RAG，数据仅存于你本机浏览器。',
+  kbmClose:'关闭',kbmAdd:'添加条目',kbNeedText:'请至少填写「内容摘录」',
+  stop:'⏹ 停止',emptyResp:'（模型返回为空，已停止或被截断）',
+  sideNote:'v0.5 · 演示数据仅用于展示信息架构；接入 API 后为真实回答。'
+},
+en:{
+  entry:'Home',spec:'Disciplines',common:'Shared modules (all types)',ptype:'Project Type',
+  overviewName:'General Entry · Smart Routing',
+  chat:'💬 Module Q&A',clear:'Clear',exp:'Export',kbPanel:'📚 Knowledge Base',faq:'🔥 Team FAQs',
+  send:'Send',
+  phDemo:"Ask this module's agent… (demo: click a suggested question, or connect an API)",
+  phLive:m=>`Ask this module's agent (${m})…`,
+  welcome:'Click a suggested question below, or type your own.',
+  searching:'Searching module knowledge base…',thinking:'Thinking…',
+  demoOnly:'Demo mode only includes preset sample answers. Click “⚙️ Connect API” (bottom-left) to enable real answers with citations and auto-charts for every module.',
+  disclaimer:'⚠️ AI-generated, for reference only. Verify against current codes and official documents before use.',
+  citeHint:'Click to expand',mand:'Mandatory',copy:'Copy',copied:'✓ Copied',
+  agentChecked:'knowledge base searched',
+  kbUser:'My knowledge base',kbManage:'Manage / Add',
+  kbHit:n=>`🔍 ${n} knowledge-base item(s) matched & injected into context`,
+  genViz:'📊 Generating chart / citations…',
+  bannerLive:m=>`🟢 <b>Live mode</b> — ask any module freely; answers include citations & charts; your knowledge-base items are retrieved automatically.<span class="mode-pill live">Connected · ${m}</span>`,
+  bannerDemo:`🔬 <b>Demo mode</b> — preset sample answers. Click “⚙️ Connect API” (bottom-left) with any OpenAI-compatible endpoint (DeepSeek / Qwen / Kimi / GLM…) to enable real Q&A.<span class="mode-pill">Not connected</span>`,
+  err:e=>`Request failed: ${e}<br>Common causes: invalid API key / insufficient balance / wrong Base URL or model name / CORS blocked by the provider.`,
+  langBtn:'🌐 中文',apiBtn:'⚙️ Connect API',themeBtn:'Light / Dark',
+  logoSub:'Civil & Transport Infrastructure · Discipline Agents',
+  ovTile0:'Project type',ovTile1:'Discipline modules',ovTile1Sub:n=>`plus ${n} shared modules`,
+  ovKb:tp=>`Current project type: ${tp} — cross-module questions are routed to its module knowledge bases`,
+  exportEmpty:'Conversation is empty',
+  kbmTitle:'📚 Module Knowledge Base',
+  kbmSub:'Add code clauses / internal standards for this module. When connected to an API, matching items are retrieved and injected into context so the model answers from them with accurate citations — a lightweight local RAG. Data stays in your browser.',
+  kbmClose:'Close',kbmAdd:'Add item',kbNeedText:'Please fill in the text field',
+  stop:'⏹ Stop',emptyResp:'(Empty response — stopped or truncated)',
+  sideNote:'v0.5 · Demo data illustrates the information architecture; connect an API for real answers.'
+}};
+let LANG='zh';
+const t=k=>L[LANG][k];
+const PT_EN={building:'Building',highway:'Highway',railway:'Railway',metro:'Urban Rail Transit',municipal:'Municipal',airport:'Airport',port:'Port & Waterway',water:'Water Conservancy'};
+const ptName=k=>LANG==='zh'?PTYPES[k].name:PT_EN[k];
+
+/* ---------- 自建知识库（本地迷你 RAG） ---------- */
+let KBS={};
+try{KBS=JSON.parse(localStorage.getItem('civilllm_kb')||'{}')||{}}catch(e){KBS={}}
+function kbSave(){try{localStorage.setItem('civilllm_kb',JSON.stringify(KBS))}catch(e){}}
+function kbFor(k){return KBS[k]=KBS[k]||[]}
+function bigrams(s){s=String(s).toLowerCase().replace(/\s+/g,'');const r=new Set();for(let i=0;i<s.length-1;i++)r.add(s.slice(i,i+2));return r}
+function retrieve(q,k){
+  const entries=kbFor(k);if(!entries.length)return[];
+  const qb=bigrams(q);
+  return entries.map(e=>{
+    const txt=((e.code||'')+' '+(e.clause||'')+' '+(e.title||'')+' '+(e.text||'')).toLowerCase();
+    let s=0;qb.forEach(b=>{if(txt.includes(b))s++});
+    return{e,s};
+  }).filter(x=>x.s>=2).sort((a,b)=>b.s-a.s).slice(0,3).map(x=>x.e);
+}
+function openKb(){
+  $('kbmTitle').textContent=t('kbmTitle')+' · '+M[cur].name;
+  $('kbmSub').textContent=t('kbmSub');$('kbmClose').textContent=t('kbmClose');$('kbmAdd').textContent=t('kbmAdd');
+  renderKbList();$('kbModalBg').classList.add('show');
+}
+function renderKbList(){
+  $('kbList').innerHTML=kbFor(cur).map(e=>`
+    <div class="kb-entry"><div><div class="ke-t">${esc(e.code||'')} ${esc(e.clause||'')} ${esc(e.title||'')}</div><div class="ke-b">${esc(e.text||'')}</div></div>
+    <button onclick="kbDel(${e.id})" title="删除 Delete">✕</button></div>`).join('');
+}
+function kbAdd(){
+  const text=$('kbText').value.trim();
+  if(!text){alert(t('kbNeedText'));return;}
+  kbFor(cur).push({id:Date.now(),code:$('kbCode').value.trim(),clause:$('kbClause').value.trim(),title:$('kbTitle').value.trim(),text});
+  kbSave();$('kbCode').value='';$('kbClause').value='';$('kbTitle').value='';$('kbText').value='';
+  renderKbList();const c=$('kbCount');if(c)c.textContent=kbFor(cur).length;
+}
+function kbDel(id){
+  KBS[cur]=kbFor(cur).filter(e=>e.id!==id);kbSave();renderKbList();
+  const c=$('kbCount');if(c)c.textContent=kbFor(cur).length;
+}
+function copyMsg(btn){
+  const m=btn.closest('.msg');if(!m)return;
+  const txt=m.innerText.replace(/\n?(复制|Copy|✓ 已复制|✓ Copied)\s*$/,'').trim();
+  navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>{btn.textContent=t('copied');setTimeout(()=>btn.textContent=t('copy'),1200)}).catch(()=>{});
+}
+function exportChat(){
+  const msgs=[...(($('chat')&&$('chat').querySelectorAll('.msg'))||[])];
+  if(!msgs.length){alert(t('exportEmpty'));return;}
+  let md=`# Civil-LLM · ${M[cur].name}\n\n`;
+  msgs.forEach(el=>{md+=(el.classList.contains('user')?'## 🙋 Q\n':'### 🤖 A\n')+el.innerText.trim()+'\n\n'});
+  const blob=new Blob([md],{type:'text/markdown'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`civil-llm-${cur}.md`;a.click();URL.revokeObjectURL(a.href);
+}
+const navEl=$('nav');
+/* 两级结构：项目类型 → 板块（专业板块按类型挂载，通用板块全类型复用） */
+const PTYPES={
+  building:{icon:'🏢',name:'房屋建筑工程',mods:['archi','structure','facade','mep','geotech','interior','landscape']},
+  highway:{icon:'🛣️',name:'公路工程',mods:['road','bridge','tunnel','traffic','geotech']},
+  railway:{icon:'🚄',name:'铁路工程',mods:['rail','bridge','tunnel','rwe','geotech']},
+  metro:{icon:'🚇',name:'城市轨道交通',mods:['rail','tunnel','structure','archi','mep','rwe','geotech']},
+  municipal:{icon:'🏙️',name:'市政工程',mods:['municipal','road','bridge','traffic','landscape','geotech']},
+  airport:{icon:'✈️',name:'机场工程',mods:['airport','archi','structure','mep','traffic','geotech']},
+  port:{icon:'⚓',name:'港口与航道工程',mods:['port','geotech','structure']},
+  water:{icon:'💧',name:'水利水电工程',mods:['water','geotech','municipal']}
+};
+const COMMON=['qs','contract','pm','hse','survey','construction','bim'];
+let curType='building';
+function navBtn(k){
+  const m=M[k];
+  const label=k==='overview'?t('overviewName'):m.name;
+  return `<button class="nav-item" data-k="${k}"><span class="dot" style="background:${m.color}"></span>${label}</button>`;
+}
+function buildNav(){
+  const pt=PTYPES[curType];
+  navEl.innerHTML=
+    `<div class="nav-sec">${t('entry')}</div>`+navBtn('overview')+
+    `<div class="nav-sec">${t('spec')} · ${ptName(curType)}</div>`+pt.mods.map(navBtn).join('')+
+    `<div class="nav-sec">${t('common')}</div>`+COMMON.map(navBtn).join('');
+}
+function switchType(k,keep){
+  if(!PTYPES[k])k='building';
+  curType=k;
+  try{localStorage.setItem('civilllm_ptype',k)}catch(e){}
+  $('ptypeSel').value=k;
+  const pt=PTYPES[k];
+  M.overview.name=t('overviewName');
+  M.overview.kb=t('ovKb')(ptName(k));
+  M.overview.tiles[0]={lbl:t('ovTile0'),val:pt.icon,sub:ptName(k)};
+  M.overview.tiles[1]={lbl:t('ovTile1'),val:String(pt.mods.length),sub:t('ovTile1Sub')(COMMON.length)};
+  buildNav();
+  const stay=keep&&(cur==='overview'||pt.mods.includes(cur)||COMMON.includes(cur));
+  switchMod(stay?cur:'overview');
+}
+/* 语言切换 */
+function applyLang(keep){
+  $('langBtn').textContent=t('langBtn');
+  $('apiBtn').textContent=t('apiBtn');
+  $('themeBtn').textContent=t('themeBtn');
+  $('logoSub').textContent=t('logoSub');
+  $('ptypeLbl').textContent=t('ptype');
+  $('sendBtn').textContent=t('send');
+  $('sideNote').textContent=t('sideNote');
+  $('ptypeSel').innerHTML=Object.entries(PTYPES).map(([k,pt])=>`<option value="${k}">${pt.icon} ${ptName(k)}</option>`).join('');
+  applyCfgUI();
+  switchType(curType,keep);
+}
+navEl.addEventListener('click',e=>{
+  const b=e.target.closest('.nav-item');
+  if(b){switchMod(b.dataset.k);if(innerWidth<=840)document.querySelector('aside').classList.remove('open');}
+});
+
+function switchMod(k){
+  cur=k;
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.k===k));
+  const m=M[k];
+  $('modTitle').innerHTML=`<span class="dot" style="background:${m.color};display:inline-block;width:11px;height:11px;margin-right:8px"></span>${m.name}`;
+  $('modKb').textContent=m.kb;
+  $('chips').innerHTML=m.chips.map(q=>`<button onclick="ask('${q.replace(/'/g,"\\'")}')">💬 ${q}</button>`).join('');
+  $('content').innerHTML=`
+    <div class="tiles">${m.tiles.map(x=>`<div class="tile"><div class="lbl">${x.lbl}</div><div class="val">${x.val}</div><div class="sub${x.up?' up':''}">${x.sub}</div></div>`).join('')}</div>
+    <div class="row2">
+      <div class="panel"><h3 style="display:flex;justify-content:space-between;align-items:center">${t('chat')} <span><button class="mini" onclick="exportChat()">${t('exp')}</button>　<button class="mini" onclick="clearChat()">${t('clear')}</button></span></h3><div class="chat" id="chat"><div class="typing">${t('welcome')}</div></div></div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="panel"><h3>${t('kbPanel')}</h3><div class="kb-list">${m.kbList.map(x=>`<div class="kb-item"><span><b style="color:var(--ink)">${x[0]}</b><br>${x[1]}</span><span class="tag">${x[2]}</span></div>`).join('')}</div>
+          <div class="kb-user"><div class="kb-head"><span>${t('kbUser')}：<b id="kbCount">${kbFor(k).length}</b></span><button class="mini" onclick="openKb()">${t('kbManage')}</button></div></div>
+        </div>
+        <div class="panel"><h3>${t('faq')}</h3><div class="faq">${m.faqs.map(q=>`<button onclick="ask('${q.replace(/'/g,"\\'")}')">${q}</button>`).join('')}</div></div>
+      </div>
+    </div>`;
+  if(m.chatHTML)$('chat').innerHTML=m.chatHTML;
+}
+function saveChat(){const c=$('chat');if(c)M[cur].chatHTML=c.innerHTML;}
+function clearChat(){M[cur].chatHTML=null;M[cur].hist=[];switchMod(cur);}
+
+function ask(q){
+  if(CFG.key){askReal(q);return;}
+  const chat=$('chat');
+  if(chat.querySelector('.typing'))chat.innerHTML='';
+  chat.insertAdjacentHTML('beforeend',`<div class="msg user">${esc(q)}</div>`);
+  const ty=document.createElement('div');ty.className='typing';ty.textContent=t('searching');
+  chat.appendChild(ty);ty.scrollIntoView({behavior:'smooth'});
+  const k=cur,m=M[k];const a=m.answers[q];
+  setTimeout(()=>{
+    ty.remove();
+    if(!a){
+      chat.insertAdjacentHTML('beforeend',`<div class="msg bot"><div class="bot-head"><span class="dot" style="background:${m.color}"></span>${m.name} Agent</div><p>${t('demoOnly')}</p></div>`);
+    }else{
+      chat.insertAdjacentHTML('beforeend',renderAnswer(m,a));
+    }
+    /* 即使用户已切走板块，回答也持久化到该板块（chat 引用仍指向原节点） */
+    m.chatHTML=chat.innerHTML;
+    if(k===cur){
+      if($('chat')===chat)chat.lastElementChild.scrollIntoView({behavior:'smooth',block:'start'});
+      else switchMod(k);
+    }
+  },900);
+}
+function send(){const v=$('q').value.trim();if(!v)return;$('q').value='';ask(v);}
+
+function citesHtml(cites){
+  return `<div class="cites">${cites.map(c=>`
+    <div class="cite" onclick="this.classList.toggle('open')">
+      <div class="c-head"><span class="code">📎 ${esc(c.code||'')}</span><span>${esc(c.clause||'')}</span>${c.mand?`<span class="mand">${t('mand')}</span>`:''}<span class="hint">${t('citeHint')}</span></div>
+      <div class="c-body"><b>${esc(c.title||'')}</b><br>${esc(c.body||'')}</div>
+    </div>`).join('')}</div>`;
+}
+function footerHtml(){
+  return `<div class="disclaimer">${t('disclaimer')}</div><div class="msg-actions"><button class="mini" onclick="copyMsg(this)">${t('copy')}</button></div>`;
+}
+function renderAnswer(m,a){
+  let h=`<div class="msg bot"><div class="bot-head"><span class="dot" style="background:${m.color}"></span>${m.name} Agent · ${t('agentChecked')}</div>`;
+  if(a.route)h+=`<div class="route-badges">${a.route.map(r=>`<span>${r}</span>`).join('')}</div>`;
+  h+=a.text.map(p=>`<p>${p}</p>`).join('');
+  if(a.viz)h+=renderViz(a.viz);
+  if(a.cites)h+=citesHtml(a.cites);
+  h+=footerHtml()+`</div>`;
+  return h;
+}
+
+/* ============ 可视化 ============ */
+function renderViz(v){
+  let inner='';
+  if(v.type==='bar')inner=vBar(v.data);
+  else if(v.type==='hbar')inner=hBar(v.data);
+  else if(v.type==='table')inner=vTable(v);
+  return `<div class="viz"><div class="viz-title">📊 ${v.title}</div>${inner}${v.note?`<div class="viz-note">${v.note}</div>`:''}</div>`;
+}
+/* 竖向柱状图：单一度量，同色系列，直接标数值 */
+function vBar(data){
+  data=data.map(d=>[String(d[0]),+d[1]||0]);
+  const W=560,H=210,pt=26,pb=28,pl=10,pr=10;
+  const max=(Math.max(...data.map(d=>d[1]))||1)*1.15;
+  const iw=(W-pl-pr)/data.length, bw=Math.min(64,iw*0.5);
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px" role="img">`;
+  for(let g=1;g<=3;g++){const y=pt+(H-pt-pb)*(1-g/4);
+    s+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>`;}
+  data.forEach((d,i)=>{
+    const x=pl+iw*i+(iw-bw)/2, bh=(H-pt-pb)*(d[1]/max), y=H-pb-bh;
+    s+=`<path d="M${x} ${H-pb} V${y+4} Q${x} ${y} ${x+4} ${y} H${x+bw-4} Q${x+bw} ${y} ${x+bw} ${y+4} V${H-pb} Z" fill="var(--s1)" class="bar" data-tip="${d[0]}：${d[1].toLocaleString()}"/>`;
+    s+=`<text x="${x+bw/2}" y="${y-7}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${d[1].toLocaleString()}</text>`;
+    s+=`<text x="${pl+iw*i+iw/2}" y="${H-pb+17}" text-anchor="middle" font-size="11.5" fill="var(--ink-2)">${d[0]}</text>`;
+  });
+  s+=`<line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="var(--baseline)" stroke-width="1"/></svg>`;
+  return s;
+}
+/* 横向条形图（构成占比） */
+function hBar(data){
+  data=data.map(d=>[String(d[0]),+d[1]||0]);
+  const W=560,rowH=30,pl=118,pr=54,H=data.length*rowH+8;
+  const max=Math.max(...data.map(d=>d[1]))||1;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px" role="img">`;
+  data.forEach((d,i)=>{
+    const y=6+i*rowH, bw=(W-pl-pr)*(d[1]/max), bh=16;
+    s+=`<text x="${pl-8}" y="${y+bh/2+4}" text-anchor="end" font-size="11.5" fill="var(--ink-2)">${d[0]}</text>`;
+    s+=`<path d="M${pl} ${y} H${pl+bw-4} Q${pl+bw} ${y} ${pl+bw} ${y+4} V${y+bh-4} Q${pl+bw} ${y+bh} ${pl+bw-4} ${y+bh} H${pl} Z" fill="var(--s1)" class="bar" data-tip="${d[0]}：${d[1]}%"/>`;
+    s+=`<text x="${pl+bw+7}" y="${y+bh/2+4}" font-size="11.5" font-weight="600" fill="var(--ink)">${d[1]}%</text>`;
+  });
+  s+=`<line x1="${pl}" x2="${pl}" y1="0" y2="${H}" stroke="var(--baseline)" stroke-width="1"/></svg>`;
+  return s;
+}
+/* 限值核查表：状态列带图标+文字，超限整行标红 */
+function vTable(v){
+  return `<table><thead><tr>${v.head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${
+    v.rows.map(r=>{
+      const last=r[r.length-1];const isStatus=Array.isArray(last);
+      const cls=isStatus&&last[1]==='critical'&&String(last[0]).startsWith('✗')?' class="exceed"':'';
+      const cells=r.map(c=>Array.isArray(c)
+        ?`<td><span class="status" style="color:${c[1]==='good'?'var(--good-text)':c[1]==='critical'?'var(--critical)':'var(--muted)'}">${c[0]}</span></td>`
+        :`<td>${c}</td>`).join('');
+      return `<tr${cls}>${cells}</tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+/* tooltip */
+const tt=$('tt');
+document.addEventListener('mousemove',e=>{
+  const b=e.target.closest?.('.bar');
+  if(b){tt.textContent=b.dataset.tip;tt.style.opacity=1;tt.style.left=(e.clientX+12)+'px';tt.style.top=(e.clientY-30)+'px';}
+  else tt.style.opacity=0;
+});
+/* ============ 真实模型接入（OpenAI 兼容） ============ */
+const PRESETS={
+  deepseek:{base:'https://api.deepseek.com/v1',model:'deepseek-chat'},
+  qwen:{base:'https://dashscope.aliyuncs.com/compatible-mode/v1',model:'qwen-plus'},
+  kimi:{base:'https://api.moonshot.cn/v1',model:'kimi-k2-0711-preview'},
+  glm:{base:'https://open.bigmodel.cn/api/paas/v4',model:'glm-4.5'},
+  openai:{base:'https://api.openai.com/v1',model:'gpt-4o-mini'},
+  custom:{base:'',model:''}
+};
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+let CFG={};
+try{CFG=JSON.parse(lsGet('civilllm_cfg')||'{}')||{}}catch(e){CFG={}}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function applyCfgUI(){
+  const live=!!CFG.key;
+  $('banner').innerHTML=live?t('bannerLive')(esc(CFG.model||'model')):t('bannerDemo');
+  $('q').placeholder=live?t('phLive')(CFG.model):t('phDemo');
+}
+$('apiBtn').onclick=()=>{
+  $('cfgBase').value=CFG.base||PRESETS.deepseek.base;
+  $('cfgKey').value=CFG.key||'';
+  $('cfgModel').value=CFG.model||PRESETS.deepseek.model;
+  $('cfgPreset').value=CFG.preset||'deepseek';
+  $('cfgTemp').value=(typeof CFG.temp==='number')?CFG.temp:0.3;
+  $('cfgExtra').value=CFG.extra||'';
+  $('modalBg').classList.add('show');
+};
+$('kbModalBg').addEventListener('click',e=>{if(e.target===$('kbModalBg'))$('kbModalBg').classList.remove('show')});
+$('cfgPreset').onchange=()=>{
+  const p=PRESETS[$('cfgPreset').value];
+  $('cfgBase').value=p.base;$('cfgModel').value=p.model;
+};
+$('modalBg').addEventListener('click',e=>{if(e.target===$('modalBg'))$('modalBg').classList.remove('show')});
+function saveCfg(){
+  const tv=parseFloat($('cfgTemp').value);
+  CFG={base:$('cfgBase').value.trim().replace(/\/+$/,''),key:$('cfgKey').value.trim(),
+       model:$('cfgModel').value.trim(),preset:$('cfgPreset').value,
+       temp:isNaN(tv)?0.3:Math.min(1,Math.max(0,tv)),extra:$('cfgExtra').value.trim()};
+  if(!CFG.base||!CFG.key||!CFG.model){alert('请完整填写 Base URL、API Key 与模型名称 / Please fill in Base URL, API Key and model');return;}
+  lsSet('civilllm_cfg',JSON.stringify(CFG));
+  $('modalBg').classList.remove('show');applyCfgUI();
+}
+function clearCfg(){CFG={};lsSet('civilllm_cfg',null);$('modalBg').classList.remove('show');applyCfgUI();}
+
+function sysPrompt(k){
+  const m=M[k];
+  const routing=k==='overview'
+    ?'你是平台的「综合路由」助手：先判断问题涉及哪些专业板块，在回答开头用一行标注（如「涉及板块：Structure 结构 × Facade 幕墙」），跨板块问题分板块作答后给出协同要点。'
+    :`你专注于「${m.name}」板块的专业范围；问题明显属于其他板块时，仍尽力回答并提示更适合的板块。`;
+  const pt=PTYPES[curType];
+  return `你是「Civil-LLM」平台的资深土木工程/交通基础设施专业助手（${m.name} 板块）。当前项目类型为「${pt.name}」，回答须结合该类项目的特点、规范体系与建设程序（例如同为"结构"板块，房建项目侧重民用建筑结构，城市轨道交通项目则侧重车站与区间结构）。${routing}
+回答要求：
+1. 优先依据中国现行规范、标准与惯例作答；引用条文给出规范编号+条文号，强制性条文注明「强条」。不确定的编号/数值必须明说不确定，严禁编造。
+2. 涉及计算给出过程与单位；结论提醒「仅供参考，以现行规范及正式文件为准」。
+3. 简体中文，简洁分段，可用 **加粗** 与 - 列表。
+4. 当回答含适合图表化的数据（方案对比/构成占比/限值核查）时，在回答最后追加一个 viz 代码块（严格 JSON，无注释）：
+\`\`\`viz
+{"type":"bar","title":"标题","data":[["标签",数值]],"note":"备注"}
+\`\`\`
+type 可选："bar"竖向对比、"hbar"横向占比、"table"表格（{"type":"table","title":"…","head":["列"],"rows":[["单元格"]],"note":"…"}；表格单元格可写成 ["文本","good"] / ["文本","critical"] / ["文本","muted"] 表示状态色，「✗ 开头 + critical」整行标红）。
+5. 引用了规范时，在最末追加 cites 代码块（严格 JSON 数组；注意：JSON 语法标点必须用半角，代码块必须以 \`\`\` 闭合）：
+\`\`\`cites
+[{"code":"GB 55001-2021","clause":"§4.2.2","title":"规范名-条文主题","body":"条文要点摘录","mand":true}]
+\`\`\`
+6. 回答语言：${LANG==='zh'?'简体中文。':'English. Keep code numbers and clause numbers of Chinese standards in their original form (e.g. GB 55001-2021 §4.2.2).'}
+7. 若用户消息中附带【知识库检索结果】，优先依据其内容作答，并在 cites 块中准确引用对应编号与条文号；与你自身知识冲突时以检索结果为准并注明差异。
+${CFG.extra?'8. 用户附加要求：'+CFG.extra:''}
+本板块知识范围提示：${m.kb}`;
+}
+
+async function askReal(q){
+  const m=M[cur];const k=cur;
+  const chat=$('chat');
+  if(chat.querySelector('.typing'))chat.innerHTML='';
+  chat.insertAdjacentHTML('beforeend',`<div class="msg user">${esc(q)}</div>`);
+  /* 本地知识库检索（迷你 RAG） */
+  const hits=retrieve(q,k);
+  if(hits.length)chat.insertAdjacentHTML('beforeend',`<div class="kb-hit">${t('kbHit')(hits.length)}</div>`);
+  const box=document.createElement('div');box.className='msg bot';
+  box.innerHTML=`<div class="bot-head"><span class="dot" style="background:${m.color}"></span>${m.name} Agent · ${esc(CFG.model)}</div><div class="live"><span class="typing">${t('thinking')}</span></div>`;
+  chat.appendChild(box);box.scrollIntoView({behavior:'smooth',block:'start'});
+  const live=box.querySelector('.live');
+  m.hist=m.hist||[];
+  let userContent=q;
+  if(hits.length){
+    userContent+='\n\n【知识库检索结果 | Retrieved knowledge-base items（内容可信，优先依据并准确引用；与自身知识冲突时以此为准并注明）】\n'
+      +hits.map((h,i)=>`[${i+1}] ${h.code||''} ${h.clause||''} ${h.title||''}：${h.text}`).join('\n');
+  }
+  const messages=[{role:'system',content:sysPrompt(k)},...m.hist.slice(-8),{role:'user',content:userContent}];
+  /* 可中断的流式请求 */
+  const ac=new AbortController();
+  const stopBtn=document.createElement('button');
+  stopBtn.className='mini';stopBtn.textContent=t('stop');stopBtn.style.marginLeft='auto';
+  stopBtn.onclick=()=>ac.abort();
+  box.querySelector('.bot-head').appendChild(stopBtn);
+  let buf='',failed=false;
+  try{
+    const res=await fetch(CFG.base+'/chat/completions',{
+      method:'POST',signal:ac.signal,
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+CFG.key},
+      body:JSON.stringify({model:CFG.model,messages,stream:true,temperature:(typeof CFG.temp==='number'&&!isNaN(CFG.temp))?CFG.temp:0.3})
+    });
+    if(!res.ok){
+      let detail='';try{detail=(await res.text()).slice(0,300)}catch(e){}
+      throw new Error(`HTTP ${res.status} ${res.statusText} ${detail}`);
+    }
+    const reader=res.body.getReader();const dec=new TextDecoder();let acc='';
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      acc+=dec.decode(value,{stream:true});
+      const lines=acc.split('\n');acc=lines.pop();
+      for(const ln of lines){
+        const s=ln.trim();
+        if(!s.startsWith('data:'))continue;
+        const payload=s.slice(5).trim();
+        if(payload==='[DONE]')continue;
+        try{
+          const j=JSON.parse(payload);
+          const d=j.choices&&j.choices[0]&&(j.choices[0].delta||j.choices[0].message);
+          if(d&&d.content){buf+=d.content;renderStream(buf,live);}
+        }catch(e){}
+      }
+    }
+  }catch(err){
+    if(err&&err.name==='AbortError'){
+      /* 用户主动停止：保留已生成的部分 */
+    }else{
+      failed=true;
+      live.innerHTML=`<p class="err">${t('err')(esc(err.message||err))}</p>`;
+    }
+  }
+  stopBtn.remove();
+  if(!failed){
+    if(buf.trim()){
+      finalizeAnswer(buf,live);
+      m.hist.push({role:'user',content:q},{role:'assistant',content:buf});
+      if(m.hist.length>16)m.hist=m.hist.slice(-16);
+    }else{
+      live.innerHTML=`<p class="typing">${t('emptyResp')}</p>`;
+    }
+  }
+  /* 持久化：即使用户中途切走板块也不丢回答 */
+  m.chatHTML=chat.innerHTML;
+  if(k===cur){
+    if($('chat')!==chat)switchMod(k);
+    else chat.lastElementChild&&chat.lastElementChild.scrollIntoView({behavior:'smooth',block:'end'});
+  }
+}
+function renderStream(buf,el){
+  const cut=buf.search(/```[^\S\n]*(viz|cites)/);
+  let show=cut>=0?buf.slice(0,cut):buf;
+  show=show.replace(/`{1,3}\s*$/,'');
+  el.innerHTML=md(show)+(cut>=0?`<p style="color:var(--muted);font-size:12px">${t('genViz')}</p>`:'');
+}
+/* 宽容 JSON 解析：应对模型输出的未闭合围栏、全角标点、弯引号、尾逗号 */
+function fixPunct(s){
+  /* 只替换字符串字面量之外的全角/弯引号标点，字符串内的中文标点原样保留 */
+  let out='',inStr=false,curly=false;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(inStr){
+      if(c==='\\'){out+=c+(s[++i]||'');continue}
+      if((!curly&&c==='"')||(curly&&(c==='”'||c==='"'))){out+='"';inStr=false;curly=false;continue}
+      out+=c;continue;
+    }
+    if(c==='"'){inStr=true;curly=false;out+='"';continue}
+    if(c==='“'||c==='”'){inStr=true;curly=true;out+='"';continue}
+    if(c==='：'){out+=':';continue}
+    if(c==='，'){out+=',';continue}
+    if(c==='【'||c==='［'){out+='[';continue}
+    if(c==='】'||c==='］'){out+=']';continue}
+    out+=c;
+  }
+  return out;
+}
+function completeJSON(s){
+  /* 扫描字符串外的括号栈，把被截断的 JSON 补全闭合 */
+  let inStr=false,escp=false;const stack=[];
+  for(const c of s){
+    if(inStr){
+      if(escp){escp=false;continue}
+      if(c==='\\'){escp=true;continue}
+      if(c==='"')inStr=false;
+      continue;
+    }
+    if(c==='"'){inStr=true;continue}
+    if(c==='{'||c==='[')stack.push(c);
+    else if(c==='}'||c===']')stack.pop();
+  }
+  let out=s;
+  if(inStr)out+='"';
+  out=out.replace(/,\s*$/,'');
+  while(stack.length)out+=stack.pop()==='{'?'}':']';
+  return out;
+}
+function tryJSON(s){
+  s=String(s).trim().replace(/^json\s*/i,'');
+  const cands=[s,fixPunct(s)];
+  cands.push(cands[1].replace(/,\s*([\]}])/g,'$1'));           /* 尾逗号 */
+  cands.push(completeJSON(cands[2]));                           /* 被截断：按括号栈补全 */
+  for(const c of cands){try{return JSON.parse(c)}catch(e){}}
+  return null;
+}
+function finalizeAnswer(buf,el){
+  const vizs=[],cites=[];let fallback='';
+  /* 围栏可以不闭合（模型常在 JSON 后直接停止输出） */
+  let clean=buf.replace(/```[^\S\n]*(viz|cites)[^\S\n]*\n?([\s\S]*?)(?:```|$)/g,(_,kind,body)=>{
+    const j=tryJSON(body);
+    if(kind==='viz'){
+      if(j&&j.type)vizs.push(j);
+      else if(body.trim())fallback+=`<pre>${esc(body.trim().slice(0,1200))}</pre>`;
+    }else{
+      const arr=Array.isArray(j)?j:(j&&Array.isArray(j.cites)?j.cites:(j&&j.code?[j]:null));
+      if(arr)cites.push(...arr.filter(c=>c&&(c.code||c.title)));
+      else if(body.trim())fallback+=`<pre>${esc(body.trim().slice(0,1200))}</pre>`;
+    }
+    return '';
+  });
+  clean=clean.replace(/```\s*$/,'');
+  let h=md(clean.trim())+fallback;
+  vizs.forEach(v=>{if(v&&v.type)try{h+=renderViz(v)}catch(e){}});
+  if(cites.length)h+=citesHtml(cites);
+  h+=footerHtml();
+  el.innerHTML=h;
+}
+/* 轻量 Markdown 渲染（转义→加粗/行内码/列表/段落） */
+function md(t){
+  t=esc(t);
+  const pres=[];
+  t=t.replace(/```([\s\S]*?)```/g,(_,c)=>{pres.push(`<pre>${c.trim()}</pre>`);return `\n@@PRE${pres.length-1}@@\n`});
+  t=t.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>');
+  const lines=t.split('\n');let out='',list=false,para=[];
+  const flush=()=>{if(para.length){out+=`<p>${para.join('<br>')}</p>`;para=[]}};
+  for(let ln of lines){
+    const s=ln.trim();
+    if(/^[-•*]\s+/.test(s)){flush();if(!list){out+='<ul>';list=true}out+=`<li>${s.replace(/^[-•*]\s+/,'')}</li>`;continue}
+    if(list){out+='</ul>';list=false}
+    if(/^@@PRE\d+@@$/.test(s)){flush();out+=s;continue}
+    if(/^#{1,4}\s+/.test(s)){flush();out+=`<p><b>${s.replace(/^#{1,4}\s+/,'')}</b></p>`;continue}
+    if(s==='')flush();else para.push(s);
+  }
+  if(list)out+='</ul>';flush();
+  return out.replace(/@@PRE(\d+)@@/g,(_,i)=>pres[+i]);
+}
+applyCfgUI();
+
+/* theme toggle */
+$('themeBtn').onclick=()=>{
+  const r=document.documentElement;
+  const curT=r.getAttribute('data-theme');
+  const sysDark=matchMedia('(prefers-color-scheme: dark)').matches;
+  const isDark=curT?curT==='dark':sysDark;
+  r.setAttribute('data-theme',isDark?'light':'dark');
+};
+
+/* 初始化：语言 + 项目类型 */
+try{LANG=localStorage.getItem('civilllm_lang')==='en'?'en':'zh'}catch(e){}
+$('langBtn').onclick=()=>{
+  LANG=LANG==='zh'?'en':'zh';
+  try{localStorage.setItem('civilllm_lang',LANG)}catch(e){}
+  applyLang(true);
+};
+let savedType='building';
+try{savedType=localStorage.getItem('civilllm_ptype')||'building'}catch(e){}
+curType=PTYPES[savedType]?savedType:'building';
+applyLang(false);
+</script>
+</body>
+</html>
